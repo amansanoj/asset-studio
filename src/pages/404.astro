@@ -4,8 +4,8 @@ import { Docs } from '../components/Docs'
 import { source } from '../source'
 const tree = await source.serializePageTree(source.getPageTree())
 ---
-<Layout title="Page not found" description="Find the playground and API documentation.">
+<Layout notFound>
   <Docs client:load pathname="/404" tree={tree} title="Page not found" full>
-    <a class="text-fd-primary underline" href="/">Open the playground</a>
+    <a class="text-fd-primary underline" href="/playground/">Open the playground</a>
   </Docs>
 </Layout>

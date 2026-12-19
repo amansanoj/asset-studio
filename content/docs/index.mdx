@@ -1,7 +1,32 @@
 ---
-title: Playground
-description: Generate Open Graph images, README banners and GitHub social previews.
-icon: CursorClick
+title: Overview
+description: Publication images for GitHub repositories and projects in the Aman Sanoj ecosystem.
+icon: BookOpen
 ---
 
-Render a publication image from a public GitHub repository or your own text. See the [quickstart](/docs/) to publish your first image.
+Repo OG Generator produces Open Graph images, README banners and GitHub social previews. It uses the official [Aman Sanoj brand system](https://brand.amansanoj.com/) for its monogram, typography, colors and publication geometry.
+
+## Quick Start
+
+Replace `github.com` in a public repository URL with `og.amansanoj.com`. The image endpoint looks up the repository metadata and returns a PNG.
+
+```text
+https://og.amansanoj.com/amansanoj/brand?format=banner
+```
+
+Open the [Playground](/playground/) to edit repository metadata or start with your own text. Preview and download run in a browser worker. After the first render, manual edits and downloads work offline in the same tab.
+
+## Publication Formats
+
+| Format | Size | Use |
+| --- | --- | --- |
+| Open Graph | 1200 × 630 | Social links and page metadata |
+| README banner | 1200 × 400 | Repository README |
+| GitHub social preview | 1280 × 640 | Image uploaded in repository settings |
+
+![Repo OG Generator publication image](/og-home.png)
+
+<Cards>
+<Card title="Quickstart" description="Generate and publish your first image" href="/quickstart/" />
+<Card title="API reference" description="Use PNG and metadata endpoints in an integration" href="/api-reference/" />
+</Cards>

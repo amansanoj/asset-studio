@@ -2,11 +2,11 @@
 
 Generate Open Graph images, README banners and GitHub social previews from a public repository or your own text. The [Aman Sanoj design system](https://brand.amansanoj.com/) supplies the colors, monogram and publication geometry.
 
-[Playground](https://og.amansanoj.com/) · [Documentation](https://og.amansanoj.com/docs/) · [API reference](https://og.amansanoj.com/docs/api/)
+[Playground](https://og.amansanoj.com/playground/) · [Overview](https://og.amansanoj.com/) · [API reference](https://og.amansanoj.com/api-reference/)
 
 The playground runs Satori and Resvg WebAssembly in a dedicated browser worker. Once the first preview loads, manual edits, inspection and PNG downloads work offline in that tab. Reloads and new repository lookups need connectivity. Editing GitHub content reuses the selected metadata. Refresh requests it again, subject to caching.
 
-Manual text stays in the browser and URL fragment until you share it. Opening a copied image URL sends its parameters to Cloudflare. External embeds and crawlers receive a real PNG from the same renderer without JavaScript.
+Manual text stays in the current browser tab until you share it. Opening a copied image URL sends its parameters to Cloudflare. External embeds and crawlers receive a real PNG from the same renderer without JavaScript.
 
 ## Quickstart
 
@@ -58,7 +58,7 @@ Cloudflare Workers Static Assets serves the site, guides, sample PNGs, fonts and
 
 Connect this repository in Cloudflare Workers & Pages → Settings → Builds. Set the production branch to `main`, use the root directory, and set the build command to `bun install --frozen-lockfile && bun run build`. Set `NODE_VERSION=24`, `BUN_VERSION=1.4.5` and `SKIP_DEPENDENCY_INSTALL=1`. The build command installs dependencies once from the lockfile. Use `bun run deploy` as the deploy command. Cloudflare builds and deploys directly from GitHub. GitHub Actions verifies the code.
 
-Keep `og.amansanoj.com` assigned to the Worker under Domains & Routes. Public lookups work without credentials. For higher quotas, set the Worker secret `GITHUB_TOKEN` to a token scoped to read public repository metadata. Use ignored `.dev.vars` locally. See the [self-hosting guide](https://og.amansanoj.com/docs/self-hosting/) for checks and limits.
+Keep `og.amansanoj.com` assigned to the Worker under Domains & Routes. Public lookups work without credentials. For higher quotas, set the Worker secret `GITHUB_TOKEN` to a token scoped to read public repository metadata. Use ignored `.dev.vars` locally. See the [self-hosting guide](https://og.amansanoj.com/self-hosting/) for checks and limits.
 
 The [renderer](src/render.ts) adapts [the upstream publication source](https://github.com/amansanoj/brand/blob/5d297ccf275963936a8b8fe20b2a531c6a75c94a/docs/src/lib/og.ts). Compare upstream geometry, typography and metadata on brand upgrades. Run `bun run assets` after changing the renderer or guide titles, review the PNGs and commit them. The [repository social image](.github/assets/github-social-preview.png) is ready to upload. Latin fonts are bundled locally. Unsupported graphemes become middle dots.
 

@@ -56,15 +56,25 @@ function options() {
   return params
 }
 
-// Fragment state keeps editor drafts out of server logs and the routing layer.
+// Drafts stay in this tab. Updating the fragment makes Chromium request the favicon.
+const draftKey = 'repo-og-draft'
+let draft = ''
+try { draft = sessionStorage.getItem(draftKey) ?? '' } catch {}
 function remember() {
   const params = options()
   if (github) params.set('repo', repo.value)
-  history.replaceState(null, '', '#' + params.toString())
+  draft = params.toString()
+  try { sessionStorage.setItem(draftKey, draft) } catch {}
 }
 
 function restore() {
-  const params = new URLSearchParams(location.hash.slice(1))
+  const fragment = location.hash.slice(1)
+  if (fragment.includes('=')) {
+    draft = fragment
+    try { sessionStorage.setItem(draftKey, draft) } catch {}
+    history.replaceState(null, '', location.pathname + location.search)
+  }
+  const params = new URLSearchParams(draft)
   repo.value = params.get('repo') ?? ''
   format.value = Object.hasOwn(formats, params.get('format') ?? '') ? params.get('format')! : 'og'
   scale.value = /^[123]$/.test(params.get('scale') ?? '') ? params.get('scale')! : '1'
@@ -279,8 +289,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('.studio [data
   }
 }
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#nd-page') remember()
-  else restore()
+  if (location.hash.includes('=')) restore()
 })
 restore()
 

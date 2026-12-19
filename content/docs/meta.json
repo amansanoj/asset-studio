@@ -1,4 +1,16 @@
 {
   "title": "Repo OG Generator",
-  "pages": ["index", "docs"]
+  "pages": [
+    "---Getting Started---",
+    "index",
+    "quickstart",
+    "playground",
+    "---Guides---",
+    "usage",
+    "formats",
+    "---Reference---",
+    "api-reference",
+    "design",
+    "self-hosting"
+  ]
 }

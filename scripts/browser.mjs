@@ -6,6 +6,21 @@ import {readFile} from 'node:fs/promises'
 const base = process.env.APP_URL || 'http://127.0.0.1:3000'
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
 try {
+  for (const theme of ['light','dark']) {
+    const page = await browser.newPage({colorScheme:theme})
+    await page.goto(base+'/')
+    assert.equal(await page.title(),'Overview | Repo OG Generator')
+    const icon = page.locator('[data-brand-favicon-live]')
+    assert.equal(await icon.getAttribute('href'),'/assets/favicon-'+theme+'.svg')
+    const other = theme === 'light' ? 'dark' : 'light'
+    await page.emulateMedia({colorScheme:other})
+    await page.waitForFunction(mode => document.querySelector('[data-brand-favicon-live]')?.getAttribute('href') === '/assets/favicon-'+mode+'.svg', other)
+    await page.waitForFunction(mode => document.documentElement.classList.contains(mode),other)
+    const redirect = await page.request.get(base+'/docs/api/',{maxRedirects:0})
+    assert.equal(redirect.status(),301)
+    assert.equal(redirect.headers().location,'/api-reference/')
+    await page.close()
+  }
   const direct = await browser.newPage()
   for(const path of ["/manual?title=Demo","/legacy?variant=accent"]) {
     const response = await direct.goto(base+path)
@@ -19,7 +34,7 @@ try {
     const errors=[]
     page.on('pageerror',error=>errors.push(error.message))
     const ready = () => page.waitForSelector('#download:enabled')
-    await page.goto(base+'/')
+    await page.goto(base+'/playground/')
     await ready()
     assert(await page.evaluate(()=>document.body.scrollWidth) <= width)
     await page.locator('astro-island[ssr]').first().waitFor({state:'detached'})
@@ -80,17 +95,17 @@ try {
       await page.getByRole('button',{name:'Open Sidebar'}).click()
       const sidebar = page.locator('#nd-sidebar-mobile')
       if (!(await sidebar.getByRole('link',{name:'API reference'}).isVisible())) {
-        await sidebar.getByRole('button',{name:'Documentation'}).click()
+        await sidebar.getByRole('button',{name:'Reference'}).click()
       }
       await sidebar.getByRole('link',{name:'API reference'}).click()
     } else {
       const nav = page.locator('#nd-sidebar')
       if (!(await nav.getByRole('link',{name:'API reference'}).isVisible())) {
-        await nav.getByRole('button',{name:'Documentation'}).click()
+        await nav.getByRole('button',{name:'Reference'}).click()
       }
       await nav.getByRole('link',{name:'API reference'}).click()
     }
-    await page.waitForURL('**/docs/api/')
+    await page.waitForURL('**/api-reference/')
     await page.getByRole('tab',{name:'Manual'}).click()
     await page.getByRole('tabpanel').getByText(/Field%20notes/).waitFor()
     assert((await page.request.get(base+'/api/openapi.json')).ok())
@@ -101,7 +116,7 @@ try {
     const search = page.getByRole('dialog')
     await search.locator('input').fill('authentication')
     await search.getByText('GitHub authentication',{exact:true}).click()
-    await page.waitForURL('**/docs/self-hosting/**')
+    await page.waitForURL('**/self-hosting/**')
     assert.deepEqual(errors,[])
     console.log('Browser checks passed at',width)
     await page.close()

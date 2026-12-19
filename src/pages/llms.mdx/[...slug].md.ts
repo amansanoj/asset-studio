@@ -1,8 +1,8 @@
 import type { GetStaticPaths } from 'astro'
 import { source } from '../../source'
 
-export const getStaticPaths = (() => source.getPages().filter(page => page.slugs.length).map(page => ({
-  params: { slug: page.slugs.join('/') },
+export const getStaticPaths = (() => source.getPages().map(page => ({
+  params: { slug: page.slugs.join('/') || 'index' },
   props: { page },
 }))) satisfies GetStaticPaths
 

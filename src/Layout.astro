@@ -1,7 +1,5 @@
 ---
-import './styles/global.css'
 import tokensCSS from '@amansanoj/brand/globals.css?raw'
-import logo from '@amansanoj/brand/assets/logo.svg?raw'
 import '@fontsource/geist-sans/latin-400.css'
 import '@fontsource/geist-sans/latin-500.css'
 import '@fontsource/geist-sans/latin-600.css'
@@ -9,48 +7,116 @@ import '@fontsource/geist-mono/latin-400.css'
 import '@fontsource/instrument-sans/latin-500.css'
 import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
+import {
+  LLMS_INDEX_URL,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  type PageSeo,
+} from "./seo";
+import "./styles/global.css";
 
-interface Props {title:string; description:string}
-const {title,description} = Astro.props
-const product = 'Repo OG Generator'
-const page = title.includes(product) ? title : title + ' · ' + product
-const path = Astro.url.pathname
-const docs = path.startsWith('/docs')
-const canonical = new URL(path, Astro.site)
-const image = new URL('/og-' + (docs ? path.split('/').filter(Boolean).join('-') : 'home') + '.png', Astro.site)
-const schema = {
-  '@context':'https://schema.org', '@type':docs?'TechArticle':'WebApplication',
-  name:page, description, url:canonical, image,
-  author:{'@type':'Person',name:'Aman Sanoj',url:'https://amansanoj.com'}
-}
+type Props = { seo: PageSeo; notFound?: never } | { notFound: true; seo?: never };
+
+const { seo } = Astro.props;
+const jsonLd = seo ? JSON.stringify(seo.structuredData).replace(/</g, "\\u003c") : undefined;
 ---
-<!doctype html>
-<html lang="en" class="dark">
+
+<html lang="en">
   <head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{seo?.searchTitle ?? "Page not found | Repo OG Generator"}</title>
+    <meta name="robots" content={seo ? "index, follow" : "noindex, follow"} />
+    {seo && (
+      <>
+        <meta name="description" content={seo.description} />
+        <meta name="author" content={seo.author} />
+        <link rel="canonical" href={seo.canonicalUrl} />
+        <link rel="alternate" type="text/plain" title="LLMs Index" href={LLMS_INDEX_URL} />
+        {seo.markdownUrl && (
+          <link rel="alternate" type="text/markdown" title={`${seo.socialTitle} (Markdown)`} href={seo.markdownUrl} />
+        )}
+      </>
+    )}
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/favicon-light.svg"
+      media="(prefers-color-scheme: light)"
+      data-brand-favicon="light"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/favicon-dark.svg"
+      media="(prefers-color-scheme: dark)"
+      data-brand-favicon="dark"
+    />
+    {seo && (
+      <>
+        <meta property="og:type" content={seo.ogType} />
+        <meta property="og:locale" content="en_US" />
+        <meta property="og:site_name" content={seo.siteName} />
+        <meta property="og:title" content={seo.socialTitle} />
+        <meta property="og:description" content={seo.description} />
+        <meta property="og:url" content={seo.canonicalUrl} />
+        <meta property="og:image" content={seo.ogImageUrl} />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content={String(OG_IMAGE_WIDTH)} />
+        <meta property="og:image:height" content={String(OG_IMAGE_HEIGHT)} />
+        <meta property="og:image:alt" content={seo.ogImageAlt} />
+        {seo.section && <meta property="article:section" content={seo.section} />}
+        {seo.lastModified && <meta property="article:modified_time" content={seo.lastModified} />}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={seo.socialTitle} />
+        <meta name="twitter:description" content={seo.description} />
+        <meta name="twitter:image" content={seo.ogImageUrl} />
+        <meta name="twitter:image:alt" content={seo.ogImageAlt} />
+        <script type="application/ld+json" set:html={jsonLd} />
+      </>
+    )}
+    <style is:inline set:html={tokensCSS.replace(/^@import .*$/m,'')} />
     <script is:inline>
-      try { document.documentElement.classList.toggle('dark',localStorage.getItem('theme') === 'dark' || (localStorage.getItem('theme') !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) } catch {}
+      (() => {
+        const applyTheme = () => {
+          try {
+            const stored = localStorage.getItem("theme");
+            const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            const isDark = stored === "dark" || ((!stored || stored === "system") && prefersDark);
+            document.documentElement.classList.toggle("dark", isDark);
+            document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+          } catch {}
+        };
+        applyTheme();
+
+        const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
+        const syncFavicon = () => {
+          try {
+            const href = darkMedia.matches
+              ? "/assets/favicon-dark.svg"
+              : "/assets/favicon-light.svg";
+            document
+              .querySelectorAll('link[data-brand-favicon]')
+              .forEach((el) => el.remove());
+            let live = document.querySelector('link[data-brand-favicon-live]');
+            if (!live) {
+              live = document.createElement("link");
+              live.setAttribute("rel", "icon");
+              live.setAttribute("type", "image/svg+xml");
+              live.setAttribute("data-brand-favicon-live", "true");
+              document.head.appendChild(live);
+            }
+            if (live.getAttribute("href") !== href) {
+              live.setAttribute("href", href);
+            }
+          } catch {}
+        };
+        syncFavicon();
+        darkMedia.addEventListener("change", syncFavicon);
+      })();
     </script>
-    <title>{page}</title>
-    <meta name="description" content={description}/>
-    <link rel="canonical" href={canonical}/>
-    <link rel="icon" href={"data:image/svg+xml," + encodeURIComponent(logo)} type="image/svg+xml"/>
-    <meta property="og:type" content={docs?'article':'website'}/>
-    <meta property="og:title" content={page}/>
-    <meta property="og:description" content={description}/>
-    <meta property="og:url" content={canonical}/>
-    <meta property="og:image" content={image}/>
-    <meta property="og:image:width" content="1200"/>
-    <meta property="og:image:height" content="630"/>
-    <meta property="og:image:alt" content={page + ' beside a blue and gold geometric composition'}/>
-    <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="twitter:image" content={image}/>
-    <meta name="twitter:image:alt" content={page + ' publication cover'}/>
-    {path.includes('404') ? <meta name="robots" content="noindex"/> : <script type="application/ld+json" set:html={JSON.stringify(schema)}/>}
-    <style is:inline set:html={tokensCSS.replace(/^@import .*$/m,'')}/>
   </head>
-  <body class="min-h-screen antialiased">
+  <body class="flex min-h-screen flex-col antialiased">
     <slot />
   </body>
 </html>

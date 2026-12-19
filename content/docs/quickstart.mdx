@@ -21,7 +21,7 @@ Replace `github.com` with `og.amansanoj.com` and open the URL to get a PNG.
 
 [Open example request](</amansanoj/brand>)
 
-[Customize repository content](/docs/usage/)
+[Customize repository content](/usage/)
 
 ## Try it in the playground
 
@@ -31,7 +31,7 @@ Paste a GitHub URL or owner/repository into the GitHub input. Choose a format, c
 The playground renders in a dedicated browser worker. The first preview loads Satori layout, Resvg WebAssembly and local fonts. Once the first image appears, keep the tab open to edit, inspect and download manual images offline. A reload, a new repository or recovery after a worker failure can require a connection.
 </Callout>
 
-Selecting a repository requests only public metadata. Edits reuse that selection. Refresh asks the metadata endpoint again and can return its cached result. Manual inputs stay in the tab and its URL fragment. Anyone with that fragment can read them. Opening or embedding a copied image URL sends its parameters to the image service.
+Selecting a repository requests only public metadata. Edits reuse that selection. Refresh asks the metadata endpoint again and can return its cached result. Manual drafts stay in the current tab. Opening or embedding a copied image URL sends its parameters to the image service.
 
 This example uses manual text so you can reproduce it without a GitHub account or an API request to GitHub.
 
@@ -40,8 +40,8 @@ This example uses manual text so you can reproduce it without a GitHub account o
 [Open example request](</manual?owner=amansanoj&title=brand&description=Personal%20design%20system&url=brand.amansanoj.com>)
 
 <Cards>
-<Card title="Open the playground" href="/" />
-<Card title="API reference" href="/docs/api/" />
+<Card title="Open the playground" href="/playground/" />
+<Card title="API reference" href="/api-reference/" />
 </Cards>
 
 ## Choose where to publish
@@ -50,4 +50,4 @@ Use Open Graph for a page shared on social networks, a banner for the top of a R
 
 Include a short text alternative with the project name and purpose. Keep essential instructions in ordinary text so people using screen readers or blocking images can still access them.
 
-[Get embed code for each format](/docs/formats/)
+[Get embed code for each format](/formats/)

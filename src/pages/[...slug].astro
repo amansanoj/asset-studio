@@ -1,5 +1,6 @@
 ---
 import type { GetStaticPaths } from 'astro'
+import { buildPageSeo } from '../seo'
 import Layout from '../Layout.astro'
 import { Docs } from '../components/Docs'
 import Playground from '../components/Playground.astro'
@@ -13,13 +14,22 @@ export const getStaticPaths = (() => source.getPages().map(page => ({
 const { page } = Astro.props
 const { body: Content, toc } = await page.data.load()
 const tree = await source.serializePageTree(source.getPageTree())
-const playground = page.slugs.length === 0
+const playground = page.slugs[0] === 'playground'
 const githubUrl = 'https://github.com/amansanoj/repo-og-generator/blob/main/content/docs/' + encodeURI(page.path)
+const slug = page.slugs.join('/')
+const markdownUrl = '/llms.mdx/' + (slug || 'index') + '.md'
+const ogImagePath = !slug || playground ? '/og-home.png' : '/og-docs' + (slug === 'quickstart' ? '' : slug === 'api-reference' ? '-api' : '-' + slug) + '.png'
+const seo = buildPageSeo({title:page.data.title, description:page.data.description, slugs:page.slugs,
+  canonicalPath:page.url, markdownPath:markdownUrl, ogImagePath})
 ---
-<Layout title={page.data.title} description={page.data.description ?? ''}>
+<Layout seo={seo}>
   <Docs client:load pathname={Astro.url.pathname} tree={tree} title={page.data.title}
     description={page.data.description} toc={toc} full={playground}
-    markdownUrl={playground ? undefined : '/llms.mdx/' + page.slugs.join('/') + '.md'} githubUrl={playground ? undefined : githubUrl}>
+    markdownUrl={playground ? undefined : markdownUrl} githubUrl={playground ? undefined : githubUrl}>
     {playground ? <Playground /> : <Content />}
   </Docs>
 </Layout>
+{!slug && <script is:inline>
+  // Bookmarks from the root playground may contain a saved editor draft.
+  if (location.hash.includes('=')) location.replace('/playground/' + location.hash)
+</script>}

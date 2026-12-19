@@ -32,7 +32,7 @@ try {
       await page.locator('#publication').evaluate((img) => img.decode())
     }
     const start = performance.now()
-    await page.goto(base)
+    await page.goto(base + '/playground/')
     await ready()
     console.log(
       mobile ? 'mobile viewport' : 'desktop',
@@ -67,7 +67,7 @@ try {
       await page.selectOption('#format', format)
       await ready()
       const elapsed = performance.now() - t
-      const params = new URLSearchParams(page.url().split('#')[1])
+      const params = new URLSearchParams(await page.evaluate(() => sessionStorage.getItem('repo-og-draft')))
       assert.equal(params.get('title'), 'Café & tools')
       const response = await fetch(base + '/manual?' + params)
       assert.equal(response.status, 200)
@@ -89,7 +89,7 @@ try {
   }
   const page = await browser.newPage()
   await page.route('**/*.wasm', (route) => route.abort(), { times: 1 })
-  await page.goto(base)
+  await page.goto(base + '/playground/')
   await page.waitForSelector('#retry:visible')
   await page.click('#retry')
   await page.waitForSelector('#download:enabled')
