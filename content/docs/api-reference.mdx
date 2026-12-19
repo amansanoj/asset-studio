@@ -15,6 +15,7 @@ Use GET without credentials. HEAD returns the corresponding headers without a bo
 | /\{owner\}/\{repo\} | PNG using public GitHub data and optional overrides. |
 | /manual | PNG from explicit inputs. No GitHub request. |
 | /api/meta/\{owner\}/\{repo\} | Public owner, title, description and URL fields. |
+| /api/repos | Discover public repositories by `owner` or search `q` with `page` and `per_page`. |
 | /api/config | Supported formats, dimensions and query parameters. |
 
 <Tabs items={["Repository", "Manual"]}>
@@ -46,7 +47,7 @@ Reserved owner paths include api, docs, assets, _astro. Use manual mode for name
 
 ## Errors and retries
 
-Check HTTP status before reading an image. API errors return JSON with a human-readable error string. Platform routing errors may come from the hosting provider.
+Check HTTP status before reading an image. API errors return JSON with a human-readable `error` string, a machine-readable `code`, and optional `retryAfter` and `resetAt` fields when rate-limited. Platform routing errors may come from the hosting provider.
 
 | Status | Next step |
 | --- | --- |

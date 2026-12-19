@@ -18,9 +18,13 @@ export const parameters = {
 
 export const reserved = ['api', 'docs', 'assets', '_astro']
 
-export function validIdentifier(owner: string, repo: string) {
+export function validOwner(owner: string) {
   return /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(owner) &&
-    !owner.includes('--') && !reserved.includes(owner.toLowerCase()) &&
+    !owner.includes('--') && !reserved.includes(owner.toLowerCase())
+}
+
+export function validIdentifier(owner: string, repo: string) {
+  return validOwner(owner) &&
     /^[a-z\d._-]{1,100}$/i.test(repo) && repo !== '.' && repo !== '..'
 }
 

@@ -40,6 +40,19 @@ export const openapi = {
       responses: { 200: image, ...errors },
     } },
     '/api/meta/{owner}/{repo}': { get: { summary: 'Get public metadata', parameters: identifier, responses: { 200: metadata, ...errors } } },
+    '/api/repos': { get: {
+      summary: 'Discover public repositories',
+      parameters: [
+        { name: 'owner', in: 'query' as const, description: 'GitHub user or organization login.', schema: { type: 'string' } },
+        { name: 'q', in: 'query' as const, description: 'Search query (2 to 100 characters).', schema: { type: 'string' } },
+        { name: 'page', in: 'query' as const, description: 'Page number (1 to 10).', schema: { type: 'integer', minimum: 1, maximum: 10, default: 1 } },
+        { name: 'per_page', in: 'query' as const, description: 'Results per page (1 to 30).', schema: { type: 'integer', minimum: 1, maximum: 30, default: 20 } },
+      ],
+      responses: {
+        200: { description: 'Public repository list', content: { 'application/json': { schema: { type: 'object' } } } },
+        ...errors,
+      },
+    } },
     '/api/config': { get: { summary: 'Get format dimensions and parameters', responses: { 200: {
       description: 'Configuration JSON', content: { 'application/json': { schema: { type: 'object' } } },
     } } } },

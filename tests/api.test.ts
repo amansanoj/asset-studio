@@ -136,6 +136,190 @@ test('the shared cache survives handler replacement and separates rendering inpu
   expect(store.size).toBe(8)
   for(const [url,response] of store){
     expect(url).toMatch(/^https:\/\/og\.amansanoj\.com\/\.cache\/[a-f0-9]{64}$/)
-    expect(response.headers.get('cache-control')).toContain('max-age=300')
+    const cc = response.headers.get('cache-control') ?? ''
+    expect(cc.includes('max-age=300') || cc.includes('max-age=3600')).toBe(true)
   }
+})
+
+test('authenticated requests send Bearer token, never leak it, and handle 401 cleanly', async () => {
+  const secret = 'github_pat_mock_secret_value_12345'
+  const seenAuth: (string | null)[] = []
+  const okHandler = createHandler(async (url, init) => {
+    expect(url).toBe('https://api.github.com/repos/other-org/public-tool')
+    seenAuth.push(new Headers(init.headers).get('authorization'))
+    return Response.json({
+      name: 'public-tool',
+      owner: { login: 'other-org' },
+      private: false,
+      visibility: 'public',
+      description: 'Public repo outside account',
+      homepage: '',
+    })
+  }, echo, secret)
+  const ok = await okHandler(request('/api/meta/other-org/public-tool'))
+  expect(ok.status).toBe(200)
+  expect(seenAuth).toEqual(['Bearer ' + secret])
+  const okText = await ok.text()
+  expect(okText).not.toContain(secret)
+
+  const badAuth = createHandler(async () => new Response('Bad credentials ' + secret, { status: 401 }), echo, secret)
+  const fail = await badAuth(request('/api/meta/other-org/public-tool'))
+  expect(fail.status).toBe(502)
+  const failBody = await fail.json()
+  expect(failBody.code).toBe('auth_config')
+  expect(JSON.stringify(failBody)).not.toContain(secret)
+})
+
+test('ETag conditional revalidation, stale fallback, and rate-limit circuit breaker work', async () => {
+  const store = new Map<string, Response>()
+  const cache = {
+    async match(key: string) { return store.get(key)?.clone() },
+    async put(key: string, response: Response) { store.set(key, response.clone()) },
+  } as unknown as Cache
+
+  let calls = 0
+  let mode: 'ok' | '304' | '429' | '503-then-ok' = 'ok'
+  const handler = createHandler(async (_url, init) => {
+    calls++
+    const headers = new Headers(init.headers)
+    if (mode === 'ok') {
+      return Response.json(repo, { headers: { etag: '"v1"' } })
+    }
+    if (mode === '304') {
+      expect(headers.get('if-none-match')).toBe('"v1"')
+      return new Response(null, { status: 304 })
+    }
+    if (mode === '429') {
+      return new Response(null, { status: 429, headers: { 'retry-after': '120' } })
+    }
+    if (calls === 1) return new Response(null, { status: 503 })
+    return Response.json(repo, { headers: { etag: '"v2"' } })
+  }, echo, undefined, cache)
+
+  // First fetch populates cache with ETag.
+  const first = await handler(request('/api/meta/author/repo'))
+  expect(first.status).toBe(200)
+  expect(first.headers.get('x-og-cache')).toBe('fresh')
+
+  // Expire entry in cache to simulate stale window.
+  for (const [key, res] of store) {
+    const entry = await res.json()
+    entry.expires = Date.now() - 1000
+    entry.staleUntil = Date.now() + 60_000
+    store.set(key, Response.json(entry, { headers: res.headers }))
+  }
+
+  // Revalidate via fresh handler (new in-memory map, same shared cache).
+  mode = '304'
+  const revalidator = createHandler(async (_url, init) => {
+    calls++
+    expect(new Headers(init.headers).get('if-none-match')).toBe('"v1"')
+    return new Response(null, { status: 304 })
+  }, echo, undefined, cache)
+  const reval = await revalidator(request('/api/meta/author/repo'))
+  expect(reval.status).toBe(200)
+  expect(reval.headers.get('x-og-cache')).toBe('revalidated')
+
+  // Force stale again and simulate rate limit -> falls back to stale metadata and trips breaker.
+  for (const [key, res] of store) {
+    const entry = await res.json()
+    entry.expires = Date.now() - 1000
+    entry.staleUntil = Date.now() + 60_000
+    store.set(key, Response.json(entry, { headers: res.headers }))
+  }
+  let limitedCalls = 0
+  const limited = createHandler(async () => {
+    limitedCalls++
+    return new Response(null, { status: 429, headers: { 'retry-after': '120' } })
+  }, echo, undefined, cache)
+  const staleRes = await limited(request('/api/meta/author/repo'))
+  expect(staleRes.status).toBe(200)
+  expect(staleRes.headers.get('x-og-cache')).toBe('stale')
+  expect(staleRes.headers.get('x-og-stale-reason')).toBe('rate_limited')
+  expect(limitedCalls).toBe(1)
+
+  // Uncached repo while rate-limited skips outbound request completely.
+  const blocked = await limited(request('/api/meta/other/repo'))
+  expect(blocked.status).toBe(429)
+  expect((await blocked.json()).code).toBe('rate_limited')
+  expect(limitedCalls).toBe(1)
+
+  // Transient 503 retries once and recovers.
+  let retryCalls = 0
+  const retrying = createHandler(async () => {
+    retryCalls++
+    if (retryCalls === 1) return new Response(null, { status: 503 })
+    return Response.json(repo)
+  }, echo)
+  const recovered = await retrying(request('/api/meta/author/repo'))
+  expect(recovered.status).toBe(200)
+  expect(retryCalls).toBe(2)
+})
+
+test('repository discovery supports owner listing, search, pagination, caching and validation', async () => {
+  let calls = 0
+  const handler = createHandler(async (url) => {
+    calls++
+    if (url.startsWith('https://api.github.com/users/amansanoj/repos')) {
+      return Response.json([
+        {
+          name: 'repo-og-generator',
+          owner: { login: 'amansanoj' },
+          private: false,
+          visibility: 'public',
+          description: 'Social images',
+          homepage: 'https://og.amansanoj.com',
+          updated_at: '2026-12-01T00:00:00Z',
+          stargazers_count: 10,
+        },
+        {
+          name: 'secret-repo',
+          owner: { login: 'amansanoj' },
+          private: true,
+          visibility: 'private',
+          description: 'Should be filtered out',
+        },
+      ], { headers: { link: '<https://api.github.com/users/amansanoj/repos?page=2>; rel="next"' } })
+    }
+    if (url.startsWith('https://api.github.com/search/repositories')) {
+      return Response.json({
+        total_count: 2,
+        items: [
+          {
+            name: 'brand',
+            owner: { login: 'amansanoj' },
+            private: false,
+            visibility: 'public',
+            description: 'Design system',
+            homepage: 'https://brand.amansanoj.com',
+          },
+        ],
+      })
+    }
+    return new Response(null, { status: 404 })
+  }, echo)
+
+  const ownerRes = await handler(request('/api/repos?owner=amansanoj&page=1&per_page=20'))
+  expect(ownerRes.status).toBe(200)
+  const ownerJson = await ownerRes.json()
+  expect(ownerJson.hasMore).toBe(true)
+  expect(ownerJson.items.length).toBe(1)
+  expect(ownerJson.items[0].fullName).toBe('amansanoj/repo-og-generator')
+
+  // Repeated owner query hits cache.
+  const ownerHit = await handler(request('/api/repos?owner=amansanoj&page=1&per_page=20'))
+  expect(ownerHit.headers.get('x-og-cache')).toBe('hit')
+  expect(calls).toBe(1)
+
+  const searchRes = await handler(request('/api/repos?q=brand'))
+  expect(searchRes.status).toBe(200)
+  const searchJson = await searchRes.json()
+  expect(searchJson.mode).toBe('search')
+  expect(searchJson.items[0].fullName).toBe('amansanoj/brand')
+  expect(calls).toBe(2)
+
+  expect((await handler(request('/api/repos'))).status).toBe(400)
+  expect((await handler(request('/api/repos?q=a'))).status).toBe(400)
+  expect((await handler(request('/api/repos?owner=a--b'))).status).toBe(400)
+  expect((await handler(request('/api/repos?owner=amansanoj&page=99'))).status).toBe(400)
 })

@@ -1,37 +1,319 @@
 import { preview } from './preview'
-import { formats, parseRepository, parseOptions } from './schema'
+import { formats, parseRepository, parseOptions, validOwner, type Format } from './schema'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const keys = ['owner', 'title', 'description', 'url'] as const
 type Field = typeof keys[number]
 type Content = Record<Field, string>
+type RepoSummary = {
+  owner: string
+  title: string
+  fullName: string
+  description: string
+  url: string
+  updatedAt: string
+  stars: number
+}
+type DiscoverPayload = {
+  items: RepoSummary[]
+  page: number
+  perPage: number
+  hasMore: boolean
+  mode: 'owner' | 'search'
+  query: string
+}
+
 const example: Content = {
   owner: 'amansanoj',
   title: 'Repo OG Generator',
   description: 'Social images for GitHub repositories',
   url: 'og.amansanoj.com',
 }
+
+const STORAGE_KEY = 'repo-og-state-v1'
+const DRAFT_KEY = 'repo-og-draft'
+
 const input = (key: Field) => get<HTMLInputElement | HTMLTextAreaElement>(key)
 const repo = get<HTMLInputElement>('repository')
 const format = get<HTMLSelectElement>('format')
 const scale = get<HTMLSelectElement>('scale')
+const copyKind = get<HTMLSelectElement>('copy-kind')
+const copyAction = get<HTMLButtonElement>('copy-action')
+const copyLabel = get('copy-label')
 const photo = get<HTMLImageElement>('publication')
+const stage = get('stage')
+const stageActions = get('stage-actions')
+const retryBtn = get<HTMLButtonElement>('retry')
+const switchManualBtn = get<HTMLButtonElement>('switch-manual')
 const status = get('feedback')
+const sourceStatus = get('source-status')
 const raw = get('raw')
-const manual = {...example}
+const suggestionsEl = get('suggestions')
+const fitWarning = get('fit-warning')
+const fitWarningText = get('fit-warning-text')
+const outputSpec = get('output-spec')
+
+const manual: Content = { ...example }
 let overrides: Partial<Content> = {}
 let source: Content | undefined
 let github = false
+let thumb = false
 let timer: number
+let discoverTimer: number
 let active: AbortController | undefined
+let discoverAbort: AbortController | undefined
 let imageURL = ''
 let objectURL = ''
 let noticeTimer: number
+let copyTimer: number
+
+// In-session discovery cache so backspacing and revisiting owners costs zero extra calls.
+const discoveryCache = new Map<string, { payload: DiscoverPayload; stale: boolean }>()
+let suggestionItems: RepoSummary[] = []
+let suggestionIndex = -1
+let suggestionPage = 1
+let suggestionMode: 'owner' | 'search' = 'owner'
+let suggestionQuery = ''
+
+function updateOutputSpec() {
+  const f = formats[format.value as Format] ?? formats.og
+  const s = Number(scale.value) || 1
+  outputSpec.textContent = `${Math.round(f.width * s)} × ${Math.round(f.height * s)} px · PNG`
+  stage.classList.toggle('format-banner', format.value === 'banner')
+  stage.classList.toggle('format-github', format.value === 'github')
+}
+
+function updatePreviewMode(isThumb: boolean) {
+  thumb = isThumb
+  stage.classList.toggle('thumb', thumb)
+  get('view-full').setAttribute('aria-pressed', String(!thumb))
+  get('view-thumb').setAttribute('aria-pressed', String(thumb))
+}
+
+function updateBadges() {
+  for (const key of keys) {
+    const badge = document.querySelector<HTMLElement>(`[data-override="${key}"]`)
+    if (badge) badge.hidden = !(github && source && overrides[key] !== undefined && overrides[key] !== source[key])
+  }
+}
+
+function setSourceStatus(text: string, kind: '' | 'stale' | 'error' = '') {
+  sourceStatus.textContent = text
+  sourceStatus.classList.remove('stale', 'error')
+  if (kind) sourceStatus.classList.add(kind)
+}
 
 function fill() {
   for (const key of keys) {
     input(key).value = github ? overrides[key] ?? source?.[key] ?? '' : manual[key]
     input(key).disabled = github && !source
+  }
+  updateBadges()
+}
+
+function closeSuggestions() {
+  suggestionsEl.hidden = true
+  repo.setAttribute('aria-expanded', 'false')
+  repo.removeAttribute('aria-activedescendant')
+  suggestionIndex = -1
+}
+
+function renderSuggestions(
+  items: RepoSummary[],
+  opts: { loading?: boolean; message?: string; hasMore?: boolean } = {},
+) {
+  suggestionItems = items
+  suggestionIndex = -1
+  suggestionsEl.replaceChildren()
+  if (opts.loading) {
+    const el = document.createElement('div')
+    el.className = 'suggestion-meta'
+    el.textContent = 'Searching public repositories…'
+    suggestionsEl.append(el)
+    suggestionsEl.hidden = false
+    repo.setAttribute('aria-expanded', 'true')
+    return
+  }
+  if (opts.message) {
+    const el = document.createElement('div')
+    el.className = 'suggestion-meta'
+    el.textContent = opts.message
+    suggestionsEl.append(el)
+    suggestionsEl.hidden = false
+    repo.setAttribute('aria-expanded', 'true')
+    return
+  }
+  if (!items.length) {
+    const el = document.createElement('div')
+    el.className = 'suggestion-meta'
+    el.textContent = 'No public repositories found.'
+    suggestionsEl.append(el)
+    suggestionsEl.hidden = false
+    repo.setAttribute('aria-expanded', 'true')
+    return
+  }
+  items.forEach((item, idx) => {
+    const option = document.createElement('button')
+    option.type = 'button'
+    option.className = 'suggestion'
+    option.id = 'repo-opt-' + idx
+    option.setAttribute('role', 'option')
+    option.setAttribute('aria-selected', 'false')
+    const title = document.createElement('span')
+    title.className = 'suggestion-title'
+    title.textContent = item.fullName
+    option.append(title)
+    if (item.description) {
+      const desc = document.createElement('span')
+      desc.className = 'suggestion-desc'
+      desc.textContent = item.description
+      option.append(desc)
+    }
+    option.onmousedown = (event) => {
+      event.preventDefault()
+      selectSuggestion(item)
+    }
+    suggestionsEl.append(option)
+  })
+  if (opts.hasMore) {
+    const more = document.createElement('button')
+    more.type = 'button'
+    more.className = 'suggestion-more'
+    more.textContent = 'Load more repositories'
+    more.onmousedown = (event) => {
+      event.preventDefault()
+      void loadDiscovery(suggestionMode, suggestionQuery, suggestionPage + 1, true)
+    }
+    suggestionsEl.append(more)
+  }
+  suggestionsEl.hidden = false
+  repo.setAttribute('aria-expanded', 'true')
+}
+
+function highlightSuggestion(index: number) {
+  const options = suggestionsEl.querySelectorAll<HTMLElement>('.suggestion')
+  if (!options.length) return
+  suggestionIndex = (index + options.length) % options.length
+  options.forEach((el, idx) => {
+    const activeOpt = idx === suggestionIndex
+    el.setAttribute('aria-selected', String(activeOpt))
+    if (activeOpt) {
+      repo.setAttribute('aria-activedescendant', el.id)
+      el.scrollIntoView({ block: 'nearest' })
+    }
+  })
+}
+
+function selectSuggestion(item: RepoSummary) {
+  repo.value = item.fullName
+  overrides = {}
+  source = {
+    owner: item.owner,
+    title: item.title,
+    description: item.description,
+    url: item.url,
+  }
+  setSourceStatus(`Loaded ${item.fullName} from public repository list.`)
+  closeSuggestions()
+  fill()
+  remember()
+  schedule(0)
+}
+
+async function loadDiscovery(mode: 'owner' | 'search', query: string, page = 1, append = false, filterPrefix = '') {
+  discoverAbort?.abort()
+  const key = `${mode}:${query.toLowerCase()}:${page}`
+  const cached = discoveryCache.get(key)
+  if (cached) {
+    suggestionMode = mode
+    suggestionQuery = query
+    suggestionPage = page
+    const merged = append ? [...suggestionItems, ...cached.payload.items] : cached.payload.items
+    const filtered = filterPrefix
+      ? merged.filter((r) => r.title.toLowerCase().includes(filterPrefix.toLowerCase()))
+      : merged
+    renderSuggestions(filtered, { hasMore: cached.payload.hasMore && !filterPrefix })
+    if (cached.stale) setSourceStatus('Showing cached repository list while GitHub recovers.', 'stale')
+    return
+  }
+
+  const controller = discoverAbort = new AbortController()
+  if (!append) renderSuggestions([], { loading: true })
+  const params = new URLSearchParams({
+    ...(mode === 'owner' ? { owner: query } : { q: query }),
+    page: String(page),
+    per_page: '20',
+  })
+  try {
+    const response = await fetch('/api/repos?' + params.toString(), {
+      signal: controller.signal,
+      cache: 'no-cache',
+    })
+    const stale = response.headers.get('x-og-cache') === 'stale'
+    if (!response.ok) {
+      const issue = await response.json().catch(() => null)
+      renderSuggestions([], { message: issue?.error || 'Could not load repositories.' })
+      if (issue?.code === 'rate_limited') setSourceStatus(issue.error, 'error')
+      return
+    }
+    const payload: DiscoverPayload = await response.json()
+    controller.signal.throwIfAborted()
+    discoveryCache.set(key, { payload, stale })
+    suggestionMode = mode
+    suggestionQuery = query
+    suggestionPage = page
+    const merged = append ? [...suggestionItems, ...payload.items] : payload.items
+    const filtered = filterPrefix
+      ? merged.filter((r) => r.title.toLowerCase().includes(filterPrefix.toLowerCase()))
+      : merged
+    renderSuggestions(filtered, { hasMore: payload.hasMore && !filterPrefix })
+    if (stale) setSourceStatus('Showing cached repository list while GitHub recovers.', 'stale')
+  } catch {
+    if (controller.signal.aborted) return
+    renderSuggestions([], { message: 'Could not reach GitHub. Enter owner/repo directly.' })
+  }
+}
+
+function triggerDiscovery() {
+  window.clearTimeout(discoverTimer)
+  const rawVal = repo.value.trim()
+  if (!rawVal || /^https?:\/\//i.test(rawVal)) {
+    closeSuggestions()
+    return
+  }
+  const slash = rawVal.indexOf('/')
+  if (slash > 0) {
+    const ownerPart = rawVal.slice(0, slash)
+    const repoFilter = rawVal.slice(slash + 1)
+    if (!validOwner(ownerPart)) {
+      closeSuggestions()
+      return
+    }
+    // If owner is cached, filter locally immediately with zero requests.
+    const cached = discoveryCache.get(`owner:${ownerPart.toLowerCase()}:1`)
+    if (cached && !repoFilter.includes('/')) {
+      const filtered = repoFilter
+        ? cached.payload.items.filter((r) => r.title.toLowerCase().includes(repoFilter.toLowerCase()))
+        : cached.payload.items
+      suggestionMode = 'owner'
+      suggestionQuery = ownerPart
+      suggestionPage = 1
+      renderSuggestions(filtered, { hasMore: cached.payload.hasMore && !repoFilter })
+      return
+    }
+    discoverTimer = window.setTimeout(() => {
+      if (!repoFilter.includes('/')) {
+        void loadDiscovery('owner', ownerPart, 1, false, repoFilter)
+      }
+    }, 280)
+    return
+  }
+  if (rawVal.length >= 2) {
+    discoverTimer = window.setTimeout(() => {
+      void loadDiscovery('search', rawVal, 1, false)
+    }, 380)
+  } else {
+    closeSuggestions()
   }
 }
 
@@ -41,6 +323,10 @@ function mode(useGithub: boolean) {
   get('refresh').hidden = !github
   get('github').setAttribute('aria-pressed', String(github))
   get('manual').setAttribute('aria-pressed', String(!github))
+  if (!github) {
+    closeSuggestions()
+    setSourceStatus('')
+  }
   fill()
   schedule()
 }
@@ -56,42 +342,108 @@ function options() {
   return params
 }
 
-// Drafts stay in this tab. Updating the fragment makes Chromium request the favicon.
-const draftKey = 'repo-og-draft'
-let draft = ''
-try { draft = sessionStorage.getItem(draftKey) ?? '' } catch {}
 function remember() {
   const params = options()
   if (github) params.set('repo', repo.value)
-  draft = params.toString()
-  try { sessionStorage.setItem(draftKey, draft) } catch {}
+  const draft = params.toString()
+  try { sessionStorage.setItem(DRAFT_KEY, draft) } catch {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      version: 1,
+      mode: github ? 'github' : 'manual',
+      repo: repo.value,
+      manual,
+      overrides,
+      format: format.value,
+      scale: scale.value,
+      thumb,
+      copyKind: copyKind.value,
+    }))
+  } catch {}
 }
 
 function restore() {
   const fragment = location.hash.slice(1)
   if (fragment.includes('=')) {
-    draft = fragment
-    try { sessionStorage.setItem(draftKey, draft) } catch {}
+    const params = new URLSearchParams(fragment)
+    repo.value = params.get('repo') ?? ''
+    format.value = Object.hasOwn(formats, params.get('format') ?? '') ? params.get('format')! : 'og'
+    scale.value = /^[123]$/.test(params.get('scale') ?? '') ? params.get('scale')! : '1'
+    Object.assign(manual, example)
+    overrides = {}
+    source = undefined
+    for (const key of keys) {
+      const value = params.get(key)
+      if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
+    }
+    updateOutputSpec()
+    updatePreviewMode(false)
+    mode(params.has('repo'))
+    remember()
     history.replaceState(null, '', location.pathname + location.search)
+    return
   }
-  const params = new URLSearchParams(draft)
-  repo.value = params.get('repo') ?? ''
-  format.value = Object.hasOwn(formats, params.get('format') ?? '') ? params.get('format')! : 'og'
-  scale.value = /^[123]$/.test(params.get('scale') ?? '') ? params.get('scale')! : '1'
-  Object.assign(manual, example)
-  overrides = {}
-  source = undefined
-  for (const key of keys) {
-    const value = params.get(key)
-    if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
+
+  let restored = false
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved) {
+      const state = JSON.parse(saved)
+      if (state && state.version === 1) {
+        repo.value = typeof state.repo === 'string' ? state.repo : ''
+        format.value = Object.hasOwn(formats, state.format ?? '') ? state.format : 'og'
+        scale.value = /^[123]$/.test(String(state.scale ?? '')) ? String(state.scale) : '1'
+        if (state.copyKind && ['url', 'md', 'html'].includes(state.copyKind)) {
+          copyKind.value = state.copyKind
+        }
+        Object.assign(manual, example)
+        if (state.manual && typeof state.manual === 'object') {
+          for (const key of keys) {
+            if (typeof state.manual[key] === 'string') manual[key] = state.manual[key]
+          }
+        }
+        overrides = {}
+        if (state.overrides && typeof state.overrides === 'object') {
+          for (const key of keys) {
+            if (typeof state.overrides[key] === 'string') overrides[key] = state.overrides[key]
+          }
+        }
+        updatePreviewMode(Boolean(state.thumb))
+        source = undefined
+        updateOutputSpec()
+        mode(state.mode === 'github')
+        restored = true
+      }
+    }
+  } catch {
+    // Ignore corrupted storage and fall back to defaults.
   }
-  mode(params.has('repo'))
+
+  if (!restored) {
+    let draft = ''
+    try { draft = sessionStorage.getItem(DRAFT_KEY) ?? '' } catch {}
+    const params = new URLSearchParams(draft)
+    repo.value = params.get('repo') ?? ''
+    format.value = Object.hasOwn(formats, params.get('format') ?? '') ? params.get('format')! : 'og'
+    scale.value = /^[123]$/.test(params.get('scale') ?? '') ? params.get('scale')! : '1'
+    Object.assign(manual, example)
+    overrides = {}
+    source = undefined
+    for (const key of keys) {
+      const value = params.get(key)
+      if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
+    }
+    updateOutputSpec()
+    updatePreviewMode(false)
+    mode(params.has('repo'))
+  }
 }
 
 function enable(ready: boolean) {
-  for (const button of document.querySelectorAll<HTMLButtonElement>('.studio [data-copy], #download')) {
-    button.disabled = !ready
-  }
+  get<HTMLButtonElement>('download').disabled = !ready
+  copyAction.disabled = !ready
+  const jsonBtn = document.querySelector<HTMLButtonElement>('[data-copy="json"]')
+  if (jsonBtn) jsonBtn.disabled = !ready
 }
 
 function schedule(delay = 0) {
@@ -101,24 +453,31 @@ function schedule(delay = 0) {
   enable(false)
   status.classList.remove('error')
   status.textContent = github && !source ? 'Looking up repository…' : 'Rendering image…'
-  get('retry').hidden = true
+  stageActions.hidden = true
+  retryBtn.hidden = true
+  switchManualBtn.hidden = true
   get('file').textContent = ''
+  fitWarning.hidden = true
   raw.textContent = ''
   get('metrics').replaceChildren()
   if (github && !source) photo.hidden = true
   timer = window.setTimeout(() => {
-    update(controller.signal).catch(error => {
+    update(controller.signal).catch((error) => {
       if (controller.signal.aborted) return
       photo.hidden = true
       status.classList.add('error')
-      status.textContent = error instanceof TypeError ? 'Could not load the preview. Check your connection.' : error.message
-      get('retry').hidden = false
+      status.textContent = error instanceof TypeError
+        ? 'Could not load the preview. Check your connection.'
+        : error.message
+      stageActions.hidden = false
+      retryBtn.hidden = false
+      switchManualBtn.hidden = !github
     })
   }, delay)
 }
 
 async function request(url: string, signal: AbortSignal) {
-  const response = await fetch(url, {signal,cache:'no-cache'})
+  const response = await fetch(url, { signal, cache: 'no-cache' })
   if (!response.ok) {
     const issue = await response.json().catch(() => null)
     throw new Error(issue?.error || 'Unable to generate this image.')
@@ -130,14 +489,23 @@ async function update(signal: AbortSignal) {
   const name = parseRepository(repo.value)
   if (github) {
     if (!name) {
-      status.textContent = 'Enter a public GitHub URL or owner/repo.'
+      status.textContent = repo.value.trim().endsWith('/')
+        ? 'Select a repository from the list.'
+        : 'Enter a public GitHub URL or owner/repo.'
       return
     }
     if (!source) {
-      const metadata: Content = await (await request('/api/meta/' + name, signal)).json()
+      const response = await request('/api/meta/' + name, signal)
+      const cacheHeader = response.headers.get('x-og-cache')
+      const metadata: Content = await response.json()
       signal.throwIfAborted()
       source = metadata
       fill()
+      if (cacheHeader === 'stale') {
+        setSourceStatus('Showing cached repository metadata while GitHub recovers.', 'stale')
+      } else {
+        setSourceStatus('')
+      }
       status.textContent = 'Rendering image…'
     }
   }
@@ -151,12 +519,12 @@ async function update(signal: AbortSignal) {
   path.search = options().toString()
   const fields = parseOptions(path.searchParams)
   const buffer = await preview({
-    owner:'', title:'', description:'', url:'',
-    ...(github ? source : undefined), ...fields
+    owner: '', title: '', description: '', url: '',
+    ...(github ? source : undefined), ...fields,
   })
-  const blob = new Blob([buffer],{type:'image/png'})
+  const blob = new Blob([buffer], { type: 'image/png' })
   signal.throwIfAborted()
-  const json = description(buffer)
+  const json = readDescriptionChunk(buffer)
   inspect(json)
   imageURL = path.href
   URL.revokeObjectURL(objectURL)
@@ -164,12 +532,12 @@ async function update(signal: AbortSignal) {
   photo.alt = input('title').value + ' • ' + format.selectedOptions[0]!.text
   photo.hidden = false
   const view = new DataView(buffer)
-  get('file').textContent = 'PNG   ·   ' + view.getUint32(16) + ' × ' + view.getUint32(20) + ' px   ·   ' + (blob.size/1024).toFixed(1) + ' KiB'
+  get('file').textContent = 'PNG · ' + view.getUint32(16) + ' × ' + view.getUint32(20) + ' px · ' + (blob.size / 1024).toFixed(1) + ' KiB'
   status.textContent = ''
   enable(true)
 }
 
-function description(buffer: ArrayBuffer) {
+function readDescriptionChunk(buffer: ArrayBuffer) {
   const view = new DataView(buffer)
   const decoder = new TextDecoder()
   for (let pos = 8; pos + 12 <= buffer.byteLength;) {
@@ -187,6 +555,19 @@ function description(buffer: ArrayBuffer) {
 function inspect(json: string) {
   const spec = JSON.parse(json)
   raw.textContent = JSON.stringify(spec, null, 2)
+
+  // Warn clearly before export if any text block was truncated.
+  const truncatedFields: string[] = []
+  if (spec.text?.title?.truncated) truncatedFields.push('title')
+  if (spec.text?.description?.truncated) truncatedFields.push('description')
+  if (spec.text?.url?.truncated) truncatedFields.push('website')
+  if (truncatedFields.length) {
+    fitWarningText.textContent = `Truncated: ${truncatedFields.join(', ')}`
+    fitWarning.hidden = false
+  } else {
+    fitWarning.hidden = true
+  }
+
   function group(title: string, ...rows: string[]) {
     const list = document.createElement('dl')
     const heading = document.createElement('dt')
@@ -200,27 +581,36 @@ function inspect(json: string) {
     get('metrics').append(list)
   }
   const { regions, artwork, typography, text } = spec
-  const percent = (value:number) => (100 * value).toFixed(2) + '%'
+  const percent = (value: number) => (100 * value).toFixed(2) + '%'
   group('Canvas', spec.canvas.join(' × ') + ' px · ' + spec.aspectRatio,
-    'Editorial ' + regions.content.width + ' px · ' + percent(regions.content.width/spec.canvas[0]),
-    'Artwork ' + regions.graphic.width + ' px · ' + percent(regions.graphic.width/spec.canvas[0]))
+    'Editorial ' + regions.content.width + ' px · ' + percent(regions.content.width / spec.canvas[0]),
+    'Artwork ' + regions.graphic.width + ' px · ' + percent(regions.graphic.width / spec.canvas[0]))
   group('Chromatic area', artwork.areas.chromatic + ' px²',
     'Primary ' + percent(artwork.resolvedRatios.primaryShare),
     'Secondary ' + percent(artwork.resolvedRatios.secondaryShare))
-  group('Typography · design pixels', typography.display + ' · ' + text.title.size + ' px',
+  group('Typography · design pixels',
+    typography.display + ' · ' + text.title.size + ' px' + (text.title.truncated ? ' (truncated)' : ''),
     'Line widths ' + text.title.lineWidths.join(', '),
-    ...(text.description ? ['Description ' + text.description.size + ' px'] : []),
-    ...(text.url ? ['Website ' + text.url.size + ' px'] : []))
+    ...(text.description ? ['Description ' + text.description.size + ' px · ' + text.description.lines.length + ' line(s)' + (text.description.truncated ? ' (truncated)' : '')] : []),
+    ...(text.url ? ['Website ' + text.url.size + ' px' + (text.url.truncated ? ' (truncated)' : '')] : []))
   group('Fibonacci spacing', spec.spacingScale.join(' · '), 'Design canvas ' + spec.designCanvas.join(' × '))
   group('Rectangles · origin, size, area',
-    ...artwork.rectangles.map((r: {id:string,x:number,y:number,width:number,height:number,area:number}) =>
+    ...artwork.rectangles.map((r: { id: string; x: number; y: number; width: number; height: number; area: number }) =>
       r.id + ' (' + r.x + ', ' + r.y + ') ' + r.width + '×' + r.height + ' · ' + r.area + ' px²'))
   group('Brand colors', ...Object.entries(spec.colorsOklch).map(([key, value]) => key + ' ' + value))
 }
 
 function changed(delay = 0) {
+  updateBadges()
   remember()
   schedule(delay)
+}
+
+function showNotice(text: string) {
+  const notice = get('notice')
+  notice.textContent = text
+  window.clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => { notice.textContent = '' }, 2500)
 }
 
 for (const key of keys) {
@@ -228,22 +618,62 @@ for (const key of keys) {
     const value = input(key).value
     if (github && source?.[key] === value) delete overrides[key]
     else (github ? overrides : manual)[key] = value
-    changed(360)
+    changed(280)
   }
 }
+
 get('refresh').onclick = () => {
   source = undefined
+  setSourceStatus('')
   fill()
-  schedule()
+  schedule(0)
 }
+
 repo.oninput = () => {
   source = undefined
   overrides = {}
+  setSourceStatus('')
   fill()
-  changed(450)
+  triggerDiscovery()
+  changed(420)
 }
-for (const control of [format,scale]) control.onchange = () => changed()
-for (const name of ['github','manual']) {
+
+repo.onkeydown = (event) => {
+  if (suggestionsEl.hidden) {
+    if (event.key === 'ArrowDown' && repo.value.trim()) {
+      triggerDiscovery()
+    }
+    return
+  }
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    highlightSuggestion(suggestionIndex + 1)
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    highlightSuggestion(suggestionIndex - 1)
+  } else if (event.key === 'Enter' && suggestionIndex >= 0 && suggestionItems[suggestionIndex]) {
+    event.preventDefault()
+    selectSuggestion(suggestionItems[suggestionIndex]!)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    closeSuggestions()
+  }
+}
+
+repo.onblur = () => {
+  window.setTimeout(closeSuggestions, 120)
+}
+
+for (const control of [format, scale]) {
+  control.onchange = () => {
+    updateOutputSpec()
+    changed(0)
+  }
+}
+
+copyKind.onchange = () => remember()
+
+for (const name of ['github', 'manual']) {
   get(name).onclick = () => {
     if (github !== (name === 'github')) {
       mode(!github)
@@ -252,47 +682,73 @@ for (const name of ['github','manual']) {
     if (github) repo.focus()
   }
 }
+
+get('view-full').onclick = () => {
+  if (thumb) {
+    updatePreviewMode(false)
+    remember()
+  }
+}
+get('view-thumb').onclick = () => {
+  if (!thumb) {
+    updatePreviewMode(true)
+    remember()
+  }
+}
+
 get('reset').onclick = () => {
   overrides = {}
   if (!github) Object.assign(manual, example)
   fill()
-  changed()
+  changed(0)
 }
-get('retry').onclick = () => schedule()
-get('thumbnail').onchange = () => photo.classList.toggle('small', get<HTMLInputElement>('thumbnail').checked)
+
+retryBtn.onclick = () => schedule(0)
+switchManualBtn.onclick = () => {
+  for (const key of keys) manual[key] = input(key).value || example[key]
+  mode(false)
+  remember()
+}
 
 get('download').onclick = () => {
   const link = document.createElement('a')
   link.download = input('title').value.replace(/[^a-z0-9_-]+/gi, '-') + '-' + format.value + '.png'
   link.href = objectURL
   link.click()
+  showNotice('Downloaded PNG')
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('.studio [data-copy]')) {
-  button.onclick = async () => {
-    const notice = get('notice')
-    const alt = input('title').value.replace(/[^\p{L}\p{N} ._-]/gu, '')
-    const choices: Record<string,string> = {
-      url: imageURL,
-      md: '![' + alt + '](' + imageURL + ')',
-      html: '<img src="' + imageURL.replaceAll('&', '&amp;') + '" alt="' + alt + '">',
-      json: raw.textContent || '',
+async function copySelected(kind: string) {
+  const alt = input('title').value.replace(/[^\p{L}\p{N} ._-]/gu, '')
+  const choices: Record<string, string> = {
+    url: imageURL,
+    md: '![' + alt + '](' + imageURL + ')',
+    html: '<img src="' + imageURL.replaceAll('&', '&amp;') + '" alt="' + alt + '">',
+    json: raw.textContent || '',
+  }
+  try {
+    await navigator.clipboard.writeText(choices[kind] ?? '')
+    showNotice('Copied to clipboard')
+    if (kind !== 'json') {
+      copyLabel.textContent = 'Copied'
+      window.clearTimeout(copyTimer)
+      copyTimer = window.setTimeout(() => { copyLabel.textContent = 'Copy' }, 1800)
     }
-    try {
-      await navigator.clipboard.writeText(choices[button.dataset.copy!]!)
-      notice.textContent = 'Copied to clipboard'
-    } catch {
-      notice.textContent = 'Allow clipboard access to copy.'
-    }
-    window.clearTimeout(noticeTimer)
-    noticeTimer = window.setTimeout(() => notice.textContent = '',2500)
+  } catch {
+    showNotice('Allow clipboard access to copy.')
   }
 }
+
+copyAction.onclick = () => void copySelected(copyKind.value)
+const jsonCopyBtn = document.querySelector<HTMLButtonElement>('[data-copy="json"]')
+if (jsonCopyBtn) jsonCopyBtn.onclick = () => void copySelected('json')
+
 window.addEventListener('hashchange', () => {
   if (location.hash.includes('=')) restore()
 })
+
 restore()
 
-window.addEventListener('pagehide', event => {
+window.addEventListener('pagehide', (event) => {
   if (!event.persisted) URL.revokeObjectURL(objectURL)
 })

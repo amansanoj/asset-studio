@@ -199,3 +199,39 @@ test('concurrent initialization shares one engine per isolate', async () => {
   expect(initialize(fail)).toBe(first)
   await first
 })
+
+test('.github description fits cleanly without truncation across all formats', async () => {
+  const desc = 'GitHub profile README with generated SVG headers and public contribution calendars.'
+  for (const format of ['og', 'banner', 'github'] as const) {
+    const { spec } = inspect(await render({
+      format,
+      owner: 'amansanoj',
+      title: '.github',
+      description: desc,
+      url: 'github.com/amansanoj',
+      scale: 1,
+    }))
+    expect(spec.text.description.truncated).toBe(false)
+    expect(spec.text.description.lines.join(' ')).toBe(desc)
+    expect(spec.text.description.size).toBe(format === 'banner' ? 24 : 32)
+    expect(spec.text.title.size).toBe(format === 'banner' ? 80 : 96)
+    expect(spec.text.title.truncated).toBe(false)
+  }
+})
+
+test('long descriptions truncate at word boundaries and set truncated metadata', async () => {
+  const longDesc = 'A comprehensive documentation-first repository utility for generating deterministic Open Graph images, README banners, and GitHub social previews with mathematical proportions and accessible metadata inspection across every format.'
+  for (const format of ['og', 'banner', 'github'] as const) {
+    const { spec } = inspect(await render({
+      ...fixture,
+      format,
+      description: longDesc,
+    }))
+    expect(spec.text.description.truncated).toBe(true)
+    const lastLine = spec.text.description.lines.at(-1) as string
+    expect(lastLine).toEndWith('…')
+    for (const block of [spec.text.title, spec.text.description, spec.text.url]) {
+      if (block) expect(Math.max(...block.lineWidths)).toBeLessThanOrEqual(spec.safeArea.width - 4)
+    }
+  }
+})

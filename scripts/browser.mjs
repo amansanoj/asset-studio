@@ -58,10 +58,13 @@ try {
     await ready()
     await page.click('#inspector summary')
     assert.deepEqual(JSON.parse(await page.innerText('#raw')).canvas,[1280,640])
-    for (const [key,prefix] of Object.entries({json:'{',md:'![Sample project]',url:base+'/manual',html:'<img'})) {
-      await page.click('[data-copy="'+key+'"]')
+    for (const [key,prefix] of Object.entries({md:'![Sample project]',url:base+'/manual',html:'<img'})) {
+      await page.selectOption('#copy-kind',key)
+      await page.click('#copy-action')
       await page.waitForFunction(async start=>(await navigator.clipboard.readText()).startsWith(start),prefix)
     }
+    await page.click('[data-copy="json"]')
+    await page.waitForFunction(async ()=>(await navigator.clipboard.readText()).startsWith('{'))
     const download = page.waitForEvent('download')
     await page.click('#download')
     const png = await readFile(await (await download).path())

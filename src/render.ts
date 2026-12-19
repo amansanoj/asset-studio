@@ -328,22 +328,38 @@ async function measure(texts: string[], size: number, style: Style) {
   };
 }
 
-// Binary search actual advances. Limit the measured prefix to bound path creation
-// for large inputs. Even the narrowest supported glyph fills a line before 224.
+// Binary search actual advances using grapheme boundaries. Limit the measured
+// prefix to bound path creation for large inputs. Even the narrowest supported
+// glyph fills a line before 224 graphemes.
+const danglingWord = /(?:^|\s)(?:&|a|an|and|at|by|for|in|of|on|or|the|to|with)$/i;
+
+function splitGraphemes(text: string): string[] {
+  return Array.from(segmenter.segment(text), ({ segment }) => segment);
+}
+
+function cleanTruncatedEnd(text: string): string {
+  return text.trimEnd().replace(/[,;:\-–—]+$/u, "").trimEnd();
+}
+
 async function wrap(
   value: string,
   width: number,
   size: number,
   style: Style,
   count: number,
-) {
+): Promise<{ lines: Line[]; truncated: boolean }> {
   const lines: Line[] = [];
-  while (value && lines.length < count) {
+  let remaining = value;
+  let truncated = false;
+  while (remaining && lines.length < count) {
     const last = lines.length === count - 1;
-    const prefix = value.slice(0, 224).trimEnd();
+    const graphemes = splitGraphemes(remaining);
+    const prefix = graphemes.slice(0, 224).join("").trimEnd();
+    const isEnd = prefix.length === remaining.length;
     const full = (await measure([prefix], size, style))(prefix);
-    if (prefix === value && full.width <= width) {
+    if (isEnd && full.width <= width) {
       lines.push(full);
+      remaining = "";
       break;
     }
     const suffix = last ? "…" : "";
@@ -351,18 +367,101 @@ async function wrap(
       hi = prefix.length;
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
-      const candidate = prefix.slice(0, mid).trimEnd() + suffix;
+      const rawCandidate = prefix.slice(0, mid);
+      const candidate = (last ? cleanTruncatedEnd(rawCandidate) : rawCandidate.trimEnd()) + suffix;
       const line = (await measure([candidate], size, style))(candidate);
       if (line.width <= width) lo = mid;
       else hi = mid - 1;
     }
+    let end = lo;
     const split = prefix.lastIndexOf(" ", lo);
-    const end = !last && split >= lo * 0.65 ? split : lo;
-    const text = prefix.slice(0, end).trimEnd() + suffix;
+    if (!last) {
+      if (split >= lo * 0.55) {
+        let chosen = split;
+        const head = prefix.slice(0, split);
+        if (danglingWord.test(head)) {
+          const prev = head.trimEnd().lastIndexOf(" ");
+          if (prev >= lo * 0.45) chosen = prev;
+        }
+        end = chosen;
+      }
+    } else if (split >= lo * 0.5) {
+      // Snap final truncation to a word boundary whenever reasonable.
+      end = split;
+    }
+    // Never cut inside a UTF-16 surrogate pair.
+    if (end > 0 && end < prefix.length && /[\ud800-\udbff]/.test(prefix[end - 1]!)) {
+      end--;
+    }
+    if (end === 0 && lo > 0) end = lo;
+    if (end === 0) {
+      // Single grapheme wider than the line; keep at least one to guarantee progress.
+      end = splitGraphemes(prefix)[0]?.length ?? 1;
+    }
+    const piece = prefix.slice(0, end);
+    const text = (last ? cleanTruncatedEnd(piece) : piece.trimEnd()) + suffix;
     lines.push((await measure([text], size, style))(text));
-    value = value.slice(end).trimStart();
+    remaining = remaining.slice(end).trimStart();
+    if (last && remaining.length > 0) {
+      truncated = true;
+    } else if (last) {
+      // If we snapped back to a word boundary and dropped characters, mark truncated.
+      truncated = !isEnd || end < prefix.length;
+    }
   }
-  return lines;
+  return { lines, truncated };
+}
+
+type DescriptionCandidate = { size: number; maxLines: number };
+const OG_DESCRIPTION_CANDIDATES: readonly DescriptionCandidate[] = [
+  { size: 32, maxLines: 2 }, // canonical default
+  { size: 32, maxLines: 3 }, // canonical size, extra line
+  { size: 28, maxLines: 2 }, // controlled step-down
+  { size: 28, maxLines: 3 }, // controlled step-down + extra line
+  { size: 24, maxLines: 3 }, // minimum readable floor
+];
+const BANNER_DESCRIPTION_CANDIDATES: readonly DescriptionCandidate[] = [
+  { size: 24, maxLines: 1 }, // canonical default
+  { size: 24, maxLines: 2 }, // canonical size, 2 lines
+  { size: 22, maxLines: 2 }, // controlled step-down
+  { size: 20, maxLines: 2 }, // minimum readable floor
+];
+
+async function fitDescription(
+  value: string,
+  width: number,
+  compact: boolean,
+  availableHeight: (descriptionHeight: number) => number,
+  minTitleHeight: number,
+): Promise<{ lines: Line[]; size: number; truncated: boolean }> {
+  const candidates = compact ? BANNER_DESCRIPTION_CANDIDATES : OG_DESCRIPTION_CANDIDATES;
+  const primary = candidates[0]!;
+  if (!value) {
+    return { lines: [], size: primary.size, truncated: false };
+  }
+  const primaryFit = await wrap(value, width, primary.size, bodyStyle, primary.maxLines);
+  if (!primaryFit.truncated) {
+    return { ...primaryFit, size: primary.size };
+  }
+  let best = {
+    ...primaryFit,
+    size: primary.size,
+    kept: primaryFit.lines.reduce((n, l) => n + l.text.length, 0),
+  };
+  for (let i = 1; i < candidates.length; i++) {
+    const candidate = candidates[i]!;
+    const fit = await wrap(value, width, candidate.size, bodyStyle, candidate.maxLines);
+    const height = fit.lines.reduce((h, l) => h + l.height, 0);
+    if (availableHeight(height) < minTitleHeight) continue;
+    if (!fit.truncated) {
+      return { ...fit, size: candidate.size };
+    }
+    const kept = fit.lines.reduce((n, l) => n + l.text.length, 0);
+    if (kept > best.kept) {
+      best = { ...fit, size: candidate.size, kept };
+    }
+  }
+  return { lines: best.lines, size: best.size, truncated: best.truncated };
 }
 
 // Score measured semantic breaks with the upstream 4:3 cost. For a single
@@ -428,10 +527,12 @@ async function selectTitle(
       }
     }
   }
-  if (best) return best;
+  if (best) return { ...best, truncated: false };
+  const wrapped = await wrap(title, width, minimum, titleStyle, 2);
   return {
     size: minimum,
-    lines: await wrap(title, width, minimum, titleStyle, 2),
+    lines: wrapped.lines,
+    truncated: wrapped.truncated,
   };
 }
 
@@ -588,11 +689,10 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
   const pDark = tokens.color.hex.dark.base.primary;
   const gold = tokens.color.hex.dark.base.secondary;
   const compact = format === "banner";
-  const descriptionSize = compact ? 24 : 32;
   const websiteSize = compact ? 20 : 24;
   const owner = printable(input.owner);
   const name = owner && !owner.startsWith("@") ? "@" + owner : owner;
-  const [identity, description, website] = await Promise.all([
+  const [identityResult, websiteResult] = await Promise.all([
     wrap(
       name,
       limit - lockup.logoWidth - lockup.gap,
@@ -600,15 +700,10 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
       ownerStyle,
       1,
     ),
-    wrap(
-      printable(input.description),
-      limit,
-      descriptionSize,
-      bodyStyle,
-      compact ? 1 : 2,
-    ),
     wrap(printable(input.url), limit, websiteSize, bodyStyle, 1),
   ]);
+  const identity = identityResult.lines;
+  const website = websiteResult.lines;
   const pkgMetric = identity[0];
   const headerHeight = Math.max(lockup.logoHeight, pkgMetric?.height ?? 0);
   const logoY = paddingY + (headerHeight - lockup.logoHeight) / 2;
@@ -618,17 +713,28 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
     lines.reduce((h, l) => h + l.height, 0);
   const gap = compact ? 8 : 16;
   const websiteY = design.height - paddingY - stackHeight(website);
+  const titleTopMin =
+    paddingY + headerHeight + typography.minHeaderGap + typography.opticalClearance;
+  const minTitleHeight = Math.ceil(
+    typography.titleCandidates.at(-1)! * typography.titleLineHeight,
+  );
+  const descriptionFit = await fitDescription(
+    printable(input.description),
+    limit,
+    compact,
+    (descHeight) =>
+      websiteY - (website.length ? gap : 0) - descHeight - (descHeight ? gap : 0) - titleTopMin,
+    minTitleHeight,
+  );
+  const description = descriptionFit.lines;
+  const descriptionSize = descriptionFit.size;
   const descriptionY =
     websiteY - (website.length ? gap : 0) - stackHeight(description);
   const titleBottomY = descriptionY - (description.length ? gap : 0);
   const titleLayout = await selectTitle(
     printable(input.title) || "Repository",
     limit,
-    titleBottomY -
-      paddingY -
-      headerHeight -
-      typography.minHeaderGap -
-      typography.opticalClearance,
+    titleBottomY - titleTopMin,
     compact ? 80 : 96,
   );
   const titleSize = titleLayout.size;
@@ -755,7 +861,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
     finally { image.free(); }
   } finally { rasterizer.free(); }
 
-  function support(lines: Line[], y: number, size: number) {
+  function support(lines: Line[], y: number, size: number, truncated: boolean) {
     return lines.length
       ? {
           lines: lines.map((l) => l.text),
@@ -764,6 +870,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
           y,
           size,
           blockHeight: stackHeight(lines),
+          truncated,
         }
       : null;
   }
@@ -835,8 +942,8 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
         : null,
     },
     text: {
-      description: support(description, descriptionY, descriptionSize),
-      url: support(website, websiteY, websiteSize),
+      description: support(description, descriptionY, descriptionSize, descriptionFit.truncated),
+      url: support(website, websiteY, websiteSize, websiteResult.truncated),
       title: {
         lines: titleLayout.lines.map((l) => l.text),
         lineCount: titleLayout.lines.length,
@@ -853,6 +960,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
         y: titleY,
         bottomAnchorY: titleBottomY,
         secondLineCost: "4:3",
+        truncated: titleLayout.truncated,
       },
     },
     principles: {

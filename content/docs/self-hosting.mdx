@@ -17,9 +17,9 @@ bun run dev
 
 ## GitHub authentication
 
-Start without credentials for public repositories. If you need additional request capacity, create a fine-grained GitHub token for public repositories with read-only metadata access. Give it a short expiration. Export GITHUB_TOKEN in the server process and restart development.
+Start without credentials for public repositories. If you need additional request capacity, create a fine-grained GitHub personal access token (`repo-og-prod-public-metadata-ro`) for public repositories with read-only metadata access. Give it a short expiration.
 
-In Workers & Pages, open repo-og-generator → Settings → Variables and Secrets. Add GITHUB_TOKEN as a Secret and deploy. For local use set it in .dev.vars. Neither the browser nor the deployment job needs that token.
+In Cloudflare Workers & Pages, open `repo-og-generator → Settings → Variables and Secrets`. Add `REPO_OG_PROD_PUBLIC_METADATA_RO` as an encrypted runtime Secret. For local development set `REPO_OG_PROD_PUBLIC_METADATA_RO` in ignored `.dev.vars`. Neither the browser, the build step nor GitHub Actions needs this secret. When unset, requests operate unauthenticated.
 
 ## Deploy to Cloudflare
 
@@ -46,7 +46,11 @@ The isolate memory limit is 128 MB. Test your largest scale and monitor CPU and 
 
 ## Caching and freshness
 
-GitHub metadata can stay in a warm instance for five minutes before revalidation with an ETag when available. If revalidation fails, the generator returns an error instead of serving stale repository details. The Cloudflare Cache API stores public metadata and PNGs for five minutes per data center. All resolved fields, scale and format identify the image. A warm isolate keeps up to 64 images within 4 MiB. Browsers can reuse images for one minute. Hashed rendering assets are immutable for a year. Allow about eleven minutes for changes to pass through these layers.
+GitHub repository metadata and discovery lists stay fresh for five minutes in memory and in the Cloudflare Cache API per data center. Expired entries are kept for up to one hour (30 minutes for discovery lists) so the Worker can revalidate with an ETag (`If-None-Match`) and fall back to cached data during rate limits or temporary GitHub failures. Responses include `X-OG-Cache` (`hit`, `fresh`, `revalidated`, or `stale`) and `X-OG-Stale-Reason` when serving stale metadata.
+
+Separate rate-limit windows track GitHub core and search buckets using `Retry-After` and `x-ratelimit-reset`. While rate-limited, the Worker skips outbound GitHub requests and returns cached metadata when available or an actionable `429` response. Transient `502`/`503`/`504` responses retry once before falling back.
+
+Rendered PNGs are stored for five minutes per data center using all resolved fields, scale and format as the key. A warm isolate keeps up to 64 images within 4 MiB. Browsers can reuse images for one minute. Hashed rendering assets are immutable for a year.
 
 GitHub and social platforms can cache their own copies longer. Compare the metadata endpoint with the original PNG before debugging an embed. Download and upload a new static social preview separately.
 

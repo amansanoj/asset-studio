@@ -8,9 +8,19 @@ icon: Sliders
 
 The generator uses the owner login, repository name, description and homepage. It only queries GitHub. A homepage is a printed label and never a source of remote artwork.
 
+In the Playground, type `owner/` (for example `amansanoj/`) to list public repositories for an account or organization, or type two or more characters to search. Selecting a result populates the fields without an extra request. Use **Refresh** to request updated metadata explicitly.
+
 To check the underlying values before rendering, open the metadata endpoint. Private and missing repositories both return 404.
 
 [Open example request](</api/meta/amansanoj/brand>)
+
+## Text fitting and truncation
+
+The renderer preserves canonical display and body typography first. When a description exceeds the default line count, it adapts using controlled line counts and bounded size steps before truncating at a word boundary with an ellipsis. If any field is truncated, the Playground displays a notice before export and records `truncated: true` in the embedded PNG metadata.
+
+## Persistent Playground state
+
+Working state (mode, selected repository, manual fields, overrides, format, scale, preview mode and copy format) is saved in `localStorage`. Shareable URL fragments take precedence over saved state, which takes precedence over defaults. **Reset** clears overrides in GitHub mode or restores the example values in Manual mode. No credentials are stored in browser storage.
 
 ## Replace or hide a field
 
