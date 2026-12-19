@@ -30,12 +30,12 @@ test('GitHub requests are scoped and deduplicated, overrides are explicit', asyn
   const paths = ['/api/meta/Author/Repo', '/author/repo', '/Author/Repo?scale=1.0']
   const [metadata, image, same] = await Promise.all(paths.map(async p => (await get(request(p))).json()))
   expect(metadata).toEqual({owner:'Author',title:'Repo',description:repo.description,url:repo.homepage})
-  expect(image).toEqual({...metadata,lockup:'Repo',format:'og',scale:1})
+  expect(image).toEqual({...metadata,format:'og',scale:1})
   expect(image).toEqual(same)
   expect(calls).toBe(1)
   expect(renders).toBe(1)
   const other = await get(request('/author/repo?description=&url=&owner=&title=A%2BB&format=banner&scale=2'))
-  expect(await other.json()).toEqual({owner:'',lockup:'Repo',title:'A+B',description:'',url:'',format:'banner',scale:2})
+  expect(await other.json()).toEqual({owner:'Author',title:'A+B',description:'',url:'',format:'banner',scale:2})
   expect(calls).toBe(1)
   expect(renders).toBe(2)
 })
@@ -128,12 +128,12 @@ test('the shared cache survives handler replacement and separates rendering inpu
   const original = await result('/Author/Repo')
   expect(await result('/author/repo?scale=1.00&format=og')).toEqual(original)
   expect(renders).toBe(1)
-  for(const query of ['title=changed','owner=','url=','description=','format=banner','scale=2']){
+  for(const query of ['title=changed','url=','description=','format=banner','scale=2']){
     expect(await result('/author/repo?'+query)).not.toEqual(original)
   }
   expect(upstream).toBe(1)
-  expect(renders).toBe(7)
-  expect(store.size).toBe(8)
+  expect(renders).toBe(6)
+  expect(store.size).toBe(7)
   for(const [url,response] of store){
     expect(url).toMatch(/^https:\/\/og\.amansanoj\.com\/\.cache\/[a-f0-9]{64}$/)
     const cc = response.headers.get('cache-control') ?? ''

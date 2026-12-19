@@ -2,7 +2,7 @@ import { formats, parameters, reserved, validIdentifier, validOwner, controls, p
 
 import type { RenderInput as Image } from './render.js'
 
-type Text = Omit<Image, 'format' | 'scale' | 'lockup'>
+type Text = Omit<Image, 'format' | 'scale'>
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 type Renderer = (input: Image) => Promise<Uint8Array>
 
@@ -579,12 +579,12 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
     let options
     try { options = parseOptions(searchParams) }
     catch (error) { throw invalid((error as Error).message) }
-    let content: Text & { lockup?: string } = { owner: '', title: '', description: '', url: '' }
+    let content: Text = { owner: '', title: '', description: '', url: '' }
     let cacheStatus: CacheStatus | undefined
     let staleReason: string | undefined
     if (!alias && path.length === 2) {
       const fetched = await metadata(first!, second!)
-      content = { ...fetched.value, lockup: fetched.value.title }
+      content = fetched.value
       cacheStatus = fetched.status
       staleReason = fetched.staleReason
     } else if (!alias && first !== 'manual') {

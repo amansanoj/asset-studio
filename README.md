@@ -24,7 +24,7 @@ Replace `github.com` in a public repository URL with `og.amansanoj.com`. For exa
 
 Download the GitHub PNG and upload it in **Repository Settings → General → Social preview**. GitHub stores a static image. Upload a new one when the content changes.
 
-Use [manual mode](https://og.amansanoj.com/manual?lockup=repo-og-generator&title=Repo%20OG%20Generator&description=Social%20images%20for%20GitHub%20repositories) without a GitHub lookup. Explicit `lockup`, `title`, `description` and `url` override repository values. Empty optional fields hide that text. Legacy `owner` parameters remain supported for backward compatibility. The website is a label and is never fetched. Set `scale` between 0.1 and 3. Legacy single-segment links and `reponame` still work. Both retired variant values use the current design.
+Use [manual mode](https://og.amansanoj.com/manual?title=repo-og-generator&description=Social%20images%20for%20GitHub%20repositories&url=og.amansanoj.com) without a GitHub lookup. Explicit `title`, `description` and `url` override repository values. Empty optional fields hide that text. Protocol prefixes on `url` are stripped when rendered. Legacy `owner`, `lockup`, single-segment links and `reponame` remain accepted for backward compatibility. The website is a label and is never fetched. Set `scale` between 0.1 and 3. Both retired variant values use the current design.
 
 ## Development
 

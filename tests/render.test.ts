@@ -158,9 +158,7 @@ for (const title of [
       expect(text.url.y + text.url.blockHeight).toBeLessThanOrEqual(
         safeArea.y + safeArea.height,
       );
-      expect(
-        lockup.packageName.x + lockup.packageName.width,
-      ).toBeLessThanOrEqual(safeArea.x + safeArea.width);
+      expect(spec.lockup.packageName).toBeNull();
       for (const block of [text.title, text.description, text.url])
         expect(Math.max(...block.lineWidths)).toBeLessThanOrEqual(
           safeArea.width - 4,
@@ -236,43 +234,26 @@ test('long descriptions truncate at word boundaries and set truncated metadata',
   }
 })
 
-test('lockup shows repository name without @owner prefix and adapts long names', async () => {
-  // Standard repository name uses canonical 40px without @ prefix.
-  const std = inspect(await render({
-    format: 'og',
-    owner: 'amansanoj',
-    lockup: 'repo-og-generator',
-    title: 'Repo OG Generator',
-    description: 'Social images for GitHub repositories',
-    url: 'og.amansanoj.com',
-    scale: 1,
-  }))
-  expect(std.spec.lockup.packageName.text).toBe('repo-og-generator')
-  expect(std.spec.lockup.packageName.fontSize).toBe(40)
-  expect(std.spec.lockup.packageName.truncated).toBe(false)
+test('AS monogram stands alone and website strips protocol prefix', async () => {
+  for (const format of ['og', 'banner', 'github'] as const) {
+    const { spec } = inspect(await render({
+      format,
+      owner: 'amansanoj',
+      title: 'repo-og-generator',
+      description: 'Social images for GitHub repositories',
+      url: 'https://og.amansanoj.com/',
+      scale: 1,
+    }))
+    expect(spec.lockup.packageName).toBeNull()
+    expect(spec.lockup.logo.width).toBe(80)
+    expect(spec.text.title.lines.join('')).toBe('repo-og-generator')
+    expect(spec.text.url.lines).toEqual(['og.amansanoj.com'])
+  }
 
-  // Empty explicit lockup hides the label even when owner metadata is present.
-  const hidden = inspect(await render({
+  // Preserves path when present on website URL.
+  const withPath = inspect(await render({
     ...fixture,
-    lockup: '',
+    url: 'https://github.com/amansanoj/repo-og-generator',
   }))
-  expect(hidden.spec.lockup.packageName).toBeNull()
-
-  // Legacy owner-only caller falls back without adding @.
-  const legacy = inspect(await render({
-    ...fixture,
-    lockup: undefined,
-    owner: 'amansanoj',
-  }))
-  expect(legacy.spec.lockup.packageName.text).toBe('amansanoj')
-
-  // Unusually long repository name steps down deterministically before truncating.
-  const longName = inspect(await render({
-    ...fixture,
-    lockup: 'extremely-long-repository-name-for-lockup-fitting',
-  }))
-  expect(longName.spec.lockup.packageName.fontSize).toBeLessThan(40)
-  expect(longName.spec.lockup.packageName.x + longName.spec.lockup.packageName.width).toBeLessThanOrEqual(
-    longName.spec.safeArea.x + longName.spec.safeArea.width,
-  )
+  expect(withPath.spec.text.url.lines).toEqual(['github.com/amansanoj/repo-og-generator'])
 })

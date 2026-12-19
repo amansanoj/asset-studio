@@ -12,7 +12,6 @@ export interface RenderInput {
   title: string;
   description: string;
   owner: string;
-  lockup?: string;
   url: string;
   scale: number;
 }
@@ -305,11 +304,6 @@ const titleStyle = {
   letterSpacing: typography.titleLetterSpacing,
 };
 const bodyStyle = { font: 1, lineHeight: 1.2, letterSpacing: "-0.015em" };
-const ownerStyle = {
-  font: 1,
-  lineHeight: lockup.packageLineHeight,
-  letterSpacing: lockup.packageLetterSpacing,
-};
 
 type Style = { font: number; lineHeight: number; letterSpacing: string };
 type Line = { text: string; width: number; height: number };
@@ -669,26 +663,6 @@ function artwork(width: number, height: number) {
   };
 }
 
-const LOCKUP_CANDIDATES = [lockup.packageFontSize, 36, 32, 28, 24] as const;
-
-async function fitLockup(
-  value: string,
-  width: number,
-): Promise<{ lines: Line[]; size: number; truncated: boolean }> {
-  if (!value) {
-    return { lines: [], size: lockup.packageFontSize, truncated: false };
-  }
-  for (const size of LOCKUP_CANDIDATES) {
-    const result = await wrap(value, width, size, ownerStyle, 1);
-    if (!result.truncated) {
-      return { ...result, size };
-    }
-  }
-  const minSize = LOCKUP_CANDIDATES.at(-1)!;
-  const fallback = await wrap(value, width, minSize, ownerStyle, 1);
-  return { ...fallback, size: minSize };
-}
-
 export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer>> {
   const { format, scale } = input;
   if (!(scale >= 0.1 && scale <= 3) || !Object.hasOwn(formats, format))
@@ -711,22 +685,14 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
   const gold = tokens.color.hex.dark.base.secondary;
   const compact = format === "banner";
   const websiteSize = compact ? 20 : 24;
-  // Lockup displays the technical repository name without an @owner prefix.
-  // Legacy callers passing only `owner` (without `lockup`) fall back to owner.
-  const lockupSource = input.lockup !== undefined ? input.lockup : input.owner;
-  const lockupLabel = printable(lockupSource);
-  const [identityResult, websiteResult] = await Promise.all([
-    fitLockup(lockupLabel, limit - lockup.logoWidth - lockup.gap),
-    wrap(printable(input.url), limit, websiteSize, bodyStyle, 1),
-  ]);
-  const identity = identityResult.lines;
-  const lockupFontSize = identityResult.size;
+  // Display website without protocol prefix (and strip trailing slash on bare origins).
+  const displayUrl = printable(input.url)
+    .replace(/^https?:\/\//i, "")
+    .replace(/^([^/]+)\/$/, "$1");
+  const websiteResult = await wrap(displayUrl, limit, websiteSize, bodyStyle, 1);
   const website = websiteResult.lines;
-  const pkgMetric = identity[0];
-  const headerHeight = Math.max(lockup.logoHeight, pkgMetric?.height ?? 0);
-  const logoY = paddingY + (headerHeight - lockup.logoHeight) / 2;
-  const ownerX = paddingX + lockup.logoWidth + lockup.gap;
-  const pkgY = paddingY + (headerHeight - (pkgMetric?.height ?? 0)) / 2;
+  const headerHeight = lockup.logoHeight;
+  const logoY = paddingY;
   const stackHeight = (lines: Line[]) =>
     lines.reduce((h, l) => h + l.height, 0);
   const gap = compact ? 8 : 16;
@@ -813,14 +779,6 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
             style: { position: "absolute", left: paddingX, top: logoY },
           },
         },
-        ...typeset(
-          identity,
-          pkgY,
-          lockupFontSize,
-          ownerStyle,
-          fg,
-          ownerX,
-        ),
         ...typeset(titleLayout.lines, titleY, titleSize, titleStyle, fg),
         ...typeset(description, descriptionY, descriptionSize, bodyStyle, fg),
         ...typeset(website, websiteY, websiteSize, bodyStyle, muted),
@@ -943,22 +901,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
         nativeAspectRatio: "300:167",
         aspectDeltaPct: 0,
       },
-      packageName: pkgMetric
-        ? {
-            text: pkgMetric.text,
-            x:
-              OG_CONFIG.paddingX +
-              OG_CONFIG.lockup.logoWidth +
-              OG_CONFIG.lockup.gap,
-            y: pkgY,
-            width: round(pkgMetric.width, 2),
-            height: round(pkgMetric.height, 2),
-            fontSize: lockupFontSize,
-            lineHeight: OG_CONFIG.lockup.packageLineHeight,
-            gapFromLogo: OG_CONFIG.lockup.gap,
-            truncated: identityResult.truncated,
-          }
-        : null,
+      packageName: null,
     },
     text: {
       description: support(description, descriptionY, descriptionSize, descriptionFit.truncated),
@@ -997,7 +940,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
     typography: {
       display: "Instrument Sans 600",
       ui: "Geist 500",
-      packageSize: lockupFontSize,
+      packageSize: OG_CONFIG.lockup.packageFontSize,
       descriptionSize,
       websiteSize,
       titleSize,

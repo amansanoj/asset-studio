@@ -54,7 +54,6 @@ try {
     await page.context().setOffline(true)
     for (const title of ['First', 'Rapid', 'Café & tools']) await page.fill('#title', title)
     await page.fill('#description', 'A short description')
-    await page.fill('#lockup', 'demo')
     await page.fill('#url', 'example.com')
     await page.selectOption('#scale', '2')
     await ready()

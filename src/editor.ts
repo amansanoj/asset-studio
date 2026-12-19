@@ -2,7 +2,7 @@ import { preview } from './preview'
 import { formats, parseRepository, parseOptions, validOwner, type Format } from './schema'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const keys = ['lockup', 'title', 'description', 'url'] as const
+const keys = ['title', 'description', 'url'] as const
 type Field = typeof keys[number]
 type Content = Record<Field, string>
 type MetaPayload = {
@@ -30,8 +30,7 @@ type DiscoverPayload = {
 }
 
 const example: Content = {
-  lockup: 'repo-og-generator',
-  title: 'Repo OG Generator',
+  title: 'repo-og-generator',
   description: 'Social images for GitHub repositories',
   url: 'og.amansanoj.com',
 }
@@ -216,7 +215,6 @@ function selectSuggestion(item: RepoSummary) {
   overrides = {}
   sourceOwner = item.owner
   source = {
-    lockup: item.title,
     title: item.title,
     description: item.description,
     url: item.url,
@@ -389,9 +387,6 @@ function restore() {
       const value = params.get(key)
       if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
     }
-    if (!params.has('lockup') && params.has('owner')) {
-      (params.has('repo') ? overrides : manual).lockup = params.get('owner')!
-    }
     updateOutputSpec()
     updatePreviewMode(false)
     mode(params.has('repo'))
@@ -417,17 +412,11 @@ function restore() {
           for (const key of keys) {
             if (typeof state.manual[key] === 'string') manual[key] = state.manual[key]
           }
-          if (typeof state.manual.lockup !== 'string' && typeof state.manual.owner === 'string') {
-            manual.lockup = state.manual.owner
-          }
         }
         overrides = {}
         if (state.overrides && typeof state.overrides === 'object') {
           for (const key of keys) {
             if (typeof state.overrides[key] === 'string') overrides[key] = state.overrides[key]
-          }
-          if (typeof state.overrides.lockup !== 'string' && typeof state.overrides.owner === 'string') {
-            overrides.lockup = state.overrides.owner
           }
         }
         updatePreviewMode(Boolean(state.thumb))
@@ -454,9 +443,6 @@ function restore() {
     for (const key of keys) {
       const value = params.get(key)
       if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
-    }
-    if (!params.has('lockup') && params.has('owner')) {
-      (params.has('repo') ? overrides : manual).lockup = params.get('owner')!
     }
     updateOutputSpec()
     updatePreviewMode(false)
@@ -526,7 +512,6 @@ async function update(signal: AbortSignal) {
       signal.throwIfAborted()
       sourceOwner = metadata.owner
       source = {
-        lockup: metadata.title,
         title: metadata.title,
         description: metadata.description,
         url: metadata.url,
@@ -551,7 +536,6 @@ async function update(signal: AbortSignal) {
   const fields = parseOptions(path.searchParams)
   const buffer = await preview({
     owner: github ? sourceOwner : '',
-    lockup: '',
     title: '',
     description: '',
     url: '',
@@ -594,7 +578,6 @@ function inspect(json: string) {
 
   // Warn clearly before export if any text block was truncated.
   const truncatedFields: string[] = []
-  if (spec.lockup?.packageName?.truncated) truncatedFields.push('repository name')
   if (spec.text?.title?.truncated) truncatedFields.push('title')
   if (spec.text?.description?.truncated) truncatedFields.push('description')
   if (spec.text?.url?.truncated) truncatedFields.push('website')
