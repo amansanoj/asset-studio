@@ -165,8 +165,16 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
   const rateLimitUntil: Record<RateBucket, number> = { core: 0, search: 0 }
   const rateLimitResetAt: Record<RateBucket, string | undefined> = { core: undefined, search: undefined }
 
-  function checkRateLimit(bucket: RateBucket) {
-    const until = rateLimitUntil[bucket]
+  async function checkRateLimit(bucket: RateBucket) {
+    let until = rateLimitUntil[bucket]
+    let resetAt = rateLimitResetAt[bucket]
+    if (Date.now() >= until && cache) {
+      const shared = await cacheGet<{ until: number; resetAt?: string }>('ratelimit:' + bucket, (r) => r.json())
+      if (shared && shared.until > Date.now()) {
+        until = rateLimitUntil[bucket] = shared.until
+        resetAt = rateLimitResetAt[bucket] = shared.resetAt
+      }
+    }
     if (Date.now() < until) {
       const remaining = Math.max(1, Math.ceil((until - Date.now()) / 1000))
       throw new Problem(
@@ -174,17 +182,22 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
         formatRateLimitMessage(remaining, bucket, Boolean(token)),
         'rate_limited',
         remaining,
-        rateLimitResetAt[bucket],
+        resetAt,
       )
     }
   }
 
-  function recordRateLimit(bucket: RateBucket, seconds: number, resetAt?: string) {
+  async function recordRateLimit(bucket: RateBucket, seconds: number, resetAt?: string) {
     const until = Date.now() + seconds * 1000
     if (until > rateLimitUntil[bucket]) {
       rateLimitUntil[bucket] = until
       rateLimitResetAt[bucket] = resetAt ?? new Date(until).toISOString()
     }
+    await cachePut(
+      'ratelimit:' + bucket,
+      Response.json({ until: rateLimitUntil[bucket], resetAt: rateLimitResetAt[bucket] }),
+      seconds,
+    )
   }
 
   async function cacheKeyUrl(key: string) {
@@ -209,7 +222,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
   }
 
   async function githubFetch(url: string, bucket: RateBucket, etag?: string): Promise<Response> {
-    checkRateLimit(bucket)
+    await checkRateLimit(bucket)
     const maxAttempts = 2
     let lastError: unknown
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -228,7 +241,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
         if (isRateLimited(response)) {
           await response.body?.cancel()
           const { seconds, resetAt } = parseRetryAfter(response)
-          recordRateLimit(bucket, seconds, resetAt)
+          await recordRateLimit(bucket, seconds, resetAt)
           throw new Problem(
             429,
             formatRateLimitMessage(seconds, bucket, Boolean(token)),

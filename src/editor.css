@@ -355,17 +355,23 @@
   }
   .studio .bar { margin-bottom: 8px }
   .studio .output { padding: 0; border: 0 }
-  .studio .preview { display: contents; position: static }
+  .studio .preview { display: contents; position: static; top: auto }
   .studio .preview > .bar { grid-area: previewbar; margin-bottom: -6px }
   .studio .stage { grid-area: stage }
   .studio .meta-bar { grid-area: metabar; min-height: 20px }
-  .studio .actions { grid-area: actions }
+  .studio .actions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .studio .fields { min-width: 0; padding-top: 6px }
   .studio details { grid-area: inspector; margin-top: 4px }
   .studio :is(input, textarea, select) { font-size: 16px }
-  .studio .copy-group { flex: 1 }
+  .studio .copy-group { display: grid; grid-template-columns: auto minmax(0, 1fr) }
   .studio .copy-group select { min-height: 40px }
-  .studio .copy-group button { min-height: 40px; flex: 1 }
-  .studio #download { flex: 1 }
+  .studio .copy-group button { min-height: 40px }
+  .studio #download { width: 100%; min-height: 42px }
   .studio h2 { font-size: 20px }
 }
 

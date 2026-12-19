@@ -274,7 +274,7 @@ async function loadDiscovery(mode: 'owner' | 'search', query: string, page = 1, 
   }
 }
 
-function triggerDiscovery() {
+function triggerDiscovery(forceOwner = false) {
   window.clearTimeout(discoverTimer)
   const rawVal = repo.value.trim()
   if (!rawVal || /^https?:\/\//i.test(rawVal)) {
@@ -285,13 +285,13 @@ function triggerDiscovery() {
   if (slash > 0) {
     const ownerPart = rawVal.slice(0, slash)
     const repoFilter = rawVal.slice(slash + 1)
-    if (!validOwner(ownerPart)) {
+    if (!validOwner(ownerPart) || repoFilter.includes('/')) {
       closeSuggestions()
       return
     }
     // If owner is cached, filter locally immediately with zero requests.
     const cached = discoveryCache.get(`owner:${ownerPart.toLowerCase()}:1`)
-    if (cached && !repoFilter.includes('/')) {
+    if (cached) {
       const filtered = repoFilter
         ? cached.payload.items.filter((r) => r.title.toLowerCase().includes(repoFilter.toLowerCase()))
         : cached.payload.items
@@ -301,10 +301,15 @@ function triggerDiscovery() {
       renderSuggestions(filtered, { hasMore: cached.payload.hasMore && !repoFilter })
       return
     }
+    // Only auto-fetch owner repo lists when typing "owner/" (or explicitly pressing ArrowDown).
+    // When a full "owner/repo" is already entered, go straight to /api/meta/{owner}/{repo}
+    // to avoid burning an unnecessary GitHub API request.
+    if (repoFilter.length > 0 && !forceOwner) {
+      closeSuggestions()
+      return
+    }
     discoverTimer = window.setTimeout(() => {
-      if (!repoFilter.includes('/')) {
-        void loadDiscovery('owner', ownerPart, 1, false, repoFilter)
-      }
+      void loadDiscovery('owner', ownerPart, 1, false, repoFilter)
     }, 280)
     return
   }
@@ -641,7 +646,7 @@ repo.oninput = () => {
 repo.onkeydown = (event) => {
   if (suggestionsEl.hidden) {
     if (event.key === 'ArrowDown' && repo.value.trim()) {
-      triggerDiscovery()
+      triggerDiscovery(true)
     }
     return
   }
