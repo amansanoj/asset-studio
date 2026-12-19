@@ -1,0 +1,92 @@
+.studio {
+  --line: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --edge: color-mix(in srgb, var(--foreground) 49%, transparent);
+  width:100%;
+  max-width:1320px;
+  margin:0 auto;
+  padding:clamp(24px,3vw,40px) 32px;
+  display:grid;
+  grid-template-columns:minmax(300px, 29%) minmax(0,1fr);
+  grid-template-areas:'source preview' 'fields preview' 'output preview' '. preview';
+  grid-template-rows:auto auto auto 1fr;
+  gap:20px clamp(36px,5.5vw,88px);
+  font:500 14px/1.4 var(--font-body);
+}
+.studio [hidden] { display:none }
+.studio-sr { width:1px;height:1px;overflow:hidden;clip-path:inset(50%);position:absolute }
+.studio .source { grid-area:source }
+.studio .fields { grid-area:fields;display:grid;gap:18px }
+.studio .output { grid-area:output;display:grid;grid-template-columns:minmax(0,1fr) 86px;gap:14px;border-top:1px solid var(--line);padding-top:20px }
+.studio .preview { grid-area:preview; min-width:0 }
+.studio .bar { display:flex;align-items:center;justify-content:space-between;min-height:36px;margin-bottom:20px }
+.studio h2,.studio h3 { margin:0;font:600 24px/1.2 var(--font-display);letter-spacing:-.035em }
+.studio h3 { font-size:18px }
+.studio svg { width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;flex:none }
+.studio label { display:grid;gap:7px;min-width:0 }
+.studio :where(input:not([type=checkbox]),select,textarea,button) {
+  width:100%;min-width:0;background:var(--background);color:var(--text);border:1px solid var(--edge);border-radius:var(--radius);
+  padding:10px 12px;min-height:44px;font-weight:400;
+}
+.studio :is(input,textarea)::placeholder { color:var(--muted-foreground) }
+.studio textarea { resize:vertical;line-height:1.55 }
+.studio select,.studio summary,.studio button,.studio .compact { cursor:pointer }
+.studio button,.studio .compact,.studio summary,.studio .file { display:flex;align-items:center;justify-content:center;gap:8px }
+.studio button { font-weight:500;width:auto;white-space:nowrap }
+.studio button:disabled { cursor:default;opacity:.6 }
+.studio button:enabled:hover { background:var(--muted);color:var(--primary) }
+.studio :focus-visible { outline:2px solid var(--primary);outline-offset:3px }
+.studio button.subtle,.studio .compact { color:var(--muted-foreground);font-size:13px;background:none;border:0;padding:4px;min-height:34px }
+.studio .compact input { width:16px;height:16px;accent-color:var(--primary);cursor:pointer;margin:0 }
+.studio .modes { display:grid;grid-template-columns:1fr 1fr;background:var(--muted);border-radius:var(--radius);padding:4px }
+.studio .modes button { color:var(--muted-foreground);background:none;border-color:transparent;min-height:38px;padding:6px;border-radius:5px }
+.studio .modes button[aria-pressed=true] { color:var(--primary);background:var(--background);border-color:var(--edge) }
+.studio #lookup { margin-top:20px }
+.studio .stage {
+  aspect-ratio:1.72;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  background:radial-gradient(var(--line) .8px, transparent 1px) center / 14px 14px var(--muted);
+  padding:4.6%;border-radius:var(--radius);border:1px solid var(--line);position:relative;
+}
+.studio .stage img { display:block;width:100%;outline:1px solid var(--line) }
+.studio .stage img.small { max-width:280px }
+.studio #feedback { text-align:center;text-wrap:balance;padding:8px 16px;background:var(--background);border-radius:var(--radius) }
+.studio #feedback:empty,.studio #notice:empty { display:none }
+.studio #feedback.error { color:var(--destructive) }
+.studio .file { justify-content:flex-start;color:var(--muted-foreground);font:12px/1.5 var(--font-mono);min-height:48px }
+.studio .actions { display:flex;gap:8px;flex-wrap:wrap }
+.studio #download { margin-left:auto;background:var(--primary);color:var(--primary-foreground);border-color:transparent;padding-inline:18px }
+.studio #download:enabled:hover { background:color-mix(in srgb, var(--primary) 85%, var(--foreground)) }
+.studio details { margin-top:24px;border-block:1px solid var(--line) }
+.studio summary { list-style:none;justify-content:flex-start;min-height:56px }
+.studio summary::-webkit-details-marker { display:none }
+.studio summary svg:last-child { margin-left:auto }
+.studio details[open] summary svg:last-child { transform:rotate(180deg) }
+.studio #metrics { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:18px 30px;margin-block:12px 28px }
+.studio dl { margin:0;min-width:0 }
+.studio dt { margin-bottom:8px;font-weight:600 }
+.studio dd { color:var(--muted-foreground);margin:0;overflow-wrap:anywhere }
+.studio :is(dd,pre) { font:12px/1.8 var(--font-mono) }
+.studio pre { max-height:340px;overflow:auto;background:var(--muted);padding:16px;border-radius:var(--radius) }
+.studio #notice { position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 18px;background:var(--foreground);color:var(--background);border-radius:var(--radius);z-index:10;width:max-content;max-width:90% }
+@media (max-width:1080px) {
+  .studio .actions { display:grid;grid-template-columns:1fr 1fr }
+  .studio #download { margin:0 }
+}
+@media (max-width:820px) {
+  .studio { grid-template-columns:minmax(0,1fr);padding:16px;gap:16px }
+  .studio .bar { margin-bottom:8px }
+  .studio .output { padding:0;border:0 }
+  .studio .preview { display:contents }
+  .studio { grid-template-areas:'source' 'output' 'previewbar' 'stage' 'file' 'actions' 'fields' 'inspector';grid-template-rows:auto }
+  .studio .preview > .bar {grid-area:previewbar;margin-bottom:-10px}
+  .studio .stage { grid-area:stage;padding:2% }
+  .studio .file { grid-area:file;min-height:20px;margin-block:-6px }
+  .studio .actions { grid-area:actions }
+  .studio details { grid-area:inspector;margin-top:0 }
+  .studio :is(input,textarea,select) { font-size:16px }
+  .studio .actions button { padding:8px;font-size:13px;gap:5px }
+  .studio h2 { font-size:21px }
+}
+.studio #publication:not([hidden]) + #feedback:not(:empty) { position:absolute;bottom:8px;box-shadow:0 0 0 1px var(--line) }
+@media (prefers-reduced-motion:no-preference) {
+  .studio button,.studio summary svg { transition:background-color .14s,color .14s,transform .14s }
+}

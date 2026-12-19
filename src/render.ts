@@ -6,11 +6,10 @@ import { createRequire } from "node:module";
 import satori from "satori";
 import { Resvg } from "@resvg/resvg-js";
 import tokens from "@amansanoj/brand/tokens" with { type: "json" };
+import { formats } from "./schema.js";
 
 const require = createRequire(import.meta.url);
 const LOGO_PATH = require.resolve("@amansanoj/brand/assets/logo.svg");
-
-import { formats } from "./schema.js";
 
 export interface RenderInput {
   format: keyof typeof formats;
@@ -279,6 +278,7 @@ async function measureLines(
     {
       width,
       fonts: [font],
+      embedFont: false, // Layout probes need advances only. Emit outlines once, in the final SVG.
       onNodeDetected(node) {
         if (node.textContent !== undefined) {
           measurements.set(node.textContent, {
@@ -404,7 +404,13 @@ async function selectTitle(
   let best: { lines: Line[]; size: number; score: number } | undefined;
   const minimum = typography.titleCandidates.at(-1)!;
   // Keep candidate probes bounded even for adversarial combinations of separators.
-  if (title.length <= 90) {
+  // A conservative two-line budget avoids measuring sixteen full strings per
+  // tier when even the smallest title would need truncation.
+  const probe =
+    title.length > 35
+      ? (await measure([title], minimum, titleStyle))(title)
+      : null;
+  if (!probe || probe.width <= width * 2.1) {
     for (const size of typography.titleCandidates) {
       if (size > cap) continue;
       if (best && size < best.score) break;
@@ -646,7 +652,7 @@ export async function render(input: RenderInput): Promise<Buffer> {
     fontSize: number,
     style: Style,
     color: string,
-    left = paddingX as number,
+    left: number = paddingX,
   ) {
     const font = fonts[style.font]!;
     return lines.map((line) => {

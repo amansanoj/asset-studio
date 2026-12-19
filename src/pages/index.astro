@@ -1,0 +1,82 @@
+---
+import Layout from '../Layout.astro'
+import { formats, parameters } from '../schema'
+import '../editor.css'
+
+const icons = {
+  edit: 'm14 5 5 5M4 20l1-5L17 3a2.8 2.8 0 0 1 4 4L9 19Z',
+  git: 'M6 3v12m3 3a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM18 9c0 6-6 3-9 8',
+  reset: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+  link: 'm10 14 4-4m-3-4 2-2a5 5 0 0 1 7 7l-2 2M6 11l-2 2a5 5 0 0 0 7 7l2-2',
+  code: 'm7 7-5 5 5 5m10-10 5 5-5 5m-3-13-4 16',
+  markdown: 'M2 5h20v14H2ZM6 15V9l3 4 3-4v6m5-6v6l-2-2m2 2 2-2',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  inspect: 'M8 4H3v5m13-5h5v5M3 15v5h5m13-5v5h-5M8 8h8v8H8Z',
+  down: 'm6 9 6 6 6-6',
+  copy: 'M8 8h12v13H8ZM4 16V3h11',
+}
+---
+<Layout title="Repo OG Generator" description="Generate and inspect Open Graph images, README banners and GitHub social previews from any public repository or your own text.">
+  <main id="main" class="studio">
+    <h1 class="studio-sr">Repo OG Generator playground</h1>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+      {Object.entries(icons).map(([name,d]) => <symbol id={'icon-'+name} viewBox="0 0 24 24"><path d={d}/></symbol>)}
+    </svg>
+    <section class="source">
+      <div class="bar">
+        <h2>Content</h2>
+        <button id="reset" class="subtle"><svg aria-hidden="true"><use href="#icon-reset"/></svg>Reset</button>
+      </div>
+      <div class="modes" role="group" aria-label="Content source">
+        <button id="github" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-git"/></svg>GitHub</button>
+        <button id="manual" aria-pressed="true"><svg aria-hidden="true"><use href="#icon-edit"/></svg>Manual</button>
+      </div>
+      <label id="lookup" hidden>GitHub repository
+        <input id="repository" type="text" autocomplete="off" autocapitalize="none" placeholder="owner/repo or GitHub URL" spellcheck="false" maxlength="250"/>
+      </label>
+    </section>
+    <section class="fields" aria-label="Image content">
+      <label>Owner<input id="owner" maxlength={parameters.owner.maxLength} autocomplete="off" placeholder="Optional"/></label>
+      <label>Title<input id="title" maxlength={parameters.title.maxLength} autocomplete="off" required placeholder="Repository name"/></label>
+      <label>Description<textarea id="description" rows="3" maxlength={parameters.description.maxLength} placeholder="Optional"></textarea></label>
+      <label>Website<input id="url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength={parameters.url.maxLength} placeholder="example.com"/></label>
+    </section>
+    <section class="output" aria-label="Output settings">
+      <label>Format<select id="format">
+        {Object.entries(formats).map(([key, entry]) => <option value={key}>{entry.label}</option>)}
+      </select></label>
+      <label>Scale<select id="scale">
+        {[1,2,3].map(scale => <option value={scale}>{scale}×</option>)}
+      </select></label>
+    </section>
+    <section class="preview">
+      <div class="bar">
+        <h2>Preview</h2>
+        <label class="compact"><input type="checkbox" id="thumbnail"/> Thumbnail</label>
+      </div>
+      <div class="stage">
+        <img id="publication" alt="" hidden/>
+        <div id="feedback" role="status">Rendering image…</div>
+        <button id="retry" hidden>Retry</button>
+      </div>
+      <div class="file" id="file" aria-live="polite"></div>
+      <div class="actions" id="actions">
+        <button data-copy="url" disabled><svg aria-hidden="true"><use href="#icon-link"/></svg>Copy URL</button>
+        <button data-copy="md" aria-label="Copy Markdown" disabled><svg aria-hidden="true"><use href="#icon-markdown"/></svg>Markdown</button>
+        <button data-copy="html" aria-label="Copy HTML" disabled><svg aria-hidden="true"><use href="#icon-code"/></svg>HTML</button>
+        <button id="download" disabled><svg aria-hidden="true"><use href="#icon-download"/></svg>Download PNG</button>
+      </div>
+      <details id="inspector">
+        <summary><svg aria-hidden="true"><use href="#icon-inspect"/></svg>Inspect metadata<svg aria-hidden="true"><use href="#icon-down"/></svg></summary>
+        <div id="metrics"></div>
+        <div class="bar"><h3>Embedded JSON</h3><button class="subtle" data-copy="json" disabled><svg aria-hidden="true"><use href="#icon-copy"/></svg>Copy JSON</button></div>
+        <pre id="raw" tabindex="0"></pre>
+      </details>
+    </section>
+    <div id="notice" role="status"></div>
+    <noscript>Enable JavaScript to use the playground. See the <a href="/docs/">documentation</a> for direct image URLs.</noscript>
+  </main>
+  <script>
+    import '../editor'
+  </script>
+</Layout>

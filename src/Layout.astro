@@ -1,0 +1,116 @@
+---
+import tokensCSS from '@amansanoj/brand/globals.css?raw'
+import logo from '@amansanoj/brand/assets/logo.svg?raw'
+import '@fontsource/geist-sans/latin-400.css'
+import '@fontsource/geist-sans/latin-500.css'
+import '@fontsource/geist-sans/latin-600.css'
+import '@fontsource/geist-mono/latin-400.css'
+import '@fontsource/instrument-sans/latin-500.css'
+import '@fontsource/instrument-sans/latin-600.css'
+import '@fontsource/instrument-sans/latin-700.css'
+
+interface Props {title:string; description:string}
+const {title,description} = Astro.props
+const product = 'Repo OG Generator'
+const page = title.includes(product) ? title : title + ' · ' + product
+const path = Astro.url.pathname
+const docs = path.startsWith('/docs')
+const canonical = new URL(path, Astro.site)
+const image = new URL('/og-' + (docs ? path.split('/').filter(Boolean).join('-') : 'home') + '.png', Astro.site)
+const project = 'https://github.com/amansanoj/repo-og-generator'
+const schema = {
+  '@context':'https://schema.org', '@type':docs?'TechArticle':'WebApplication',
+  name:page, description, url:canonical, image,
+  author:{'@type':'Person',name:'Aman Sanoj',url:'https://amansanoj.com'}
+}
+---
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <script is:inline>
+      try { document.documentElement.classList.toggle('dark',localStorage.getItem('theme') !== 'light') } catch {}
+    </script>
+    <title>{page}</title>
+    <meta name="description" content={description}/>
+    <link rel="canonical" href={canonical}/>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+    <meta property="og:type" content={docs?'article':'website'}/>
+    <meta property="og:title" content={page}/>
+    <meta property="og:description" content={description}/>
+    <meta property="og:url" content={canonical}/>
+    <meta property="og:image" content={image}/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content={page + ' beside a blue and gold geometric composition'}/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:image" content={image}/>
+    <meta name="twitter:image:alt" content={page + ' publication cover'}/>
+    {path.includes('404') ? <meta name="robots" content="noindex"/> : <script type="application/ld+json" set:html={JSON.stringify(schema)}/>}
+    <style is:inline set:html={tokensCSS.replace(/^@import .*$/m,'')}/>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="mast">
+      <div class="wrap">
+        <a class="wordmark" href="/"><span set:html={logo.replaceAll('#263450','currentColor')}/>Repo OG Generator</a>
+        <nav aria-label="Main">
+          <a class="play" aria-current={path==='/'?'page':undefined} href="/">Playground</a>
+          <a aria-current={docs?'page':undefined} href="/docs/">Docs</a>
+          <a href={project} aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .3A12 12 0 0 0 8.2 23.7c.6.1.8-.25.8-.58v-2.24c-3.34.73-4.04-1.41-4.04-1.41-.54-1.4-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.1-.78.42-1.31.76-1.61-2.66-.31-5.46-1.34-5.46-5.94 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.45 11.45 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.65.25 2.87.13 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.81 5.63-5.48 5.93.43.37.82 1.1.82 2.22v3.31c0 .33.21.7.83.58A12 12 0 0 0 12 .3Z"/></svg></a>
+          <button id="theme" aria-label="Toggle color theme" title="Toggle color theme">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" aria-hidden="true">
+              <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>
+              <path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <slot/>
+    <footer class="wrap"><span>By <a href="https://amansanoj.com">Aman Sanoj</a></span><a href="https://brand.amansanoj.com">Brand guidelines ↗</a></footer>
+    <script>
+      document.querySelector('#theme')?.addEventListener('click',()=>{
+        const dark = document.documentElement.classList.toggle('dark')
+        try { localStorage.setItem('theme',dark?'dark':'light') } catch {}
+      })
+    </script>
+  </body>
+</html>
+<style is:global>
+  * , *::before, *::after {box-sizing:border-box}
+  html:root {--font-body:'Geist Sans',sans-serif;color-scheme:light}
+  html.dark {color-scheme:dark}
+  body {margin:0;background:var(--background);color:var(--text);font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+  input,button,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible {outline:3px solid var(--ring);outline-offset:3px}
+  ::selection {background:var(--primary);color:var(--primary-foreground)}
+  @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+<style>
+  .skip{position:fixed;top:-100px;left:1rem;padding:1rem;background:var(--background);color:var(--primary);z-index:100}
+  .skip:not(:focus){clip-path:inset(50%)}
+  .skip:focus{top:1rem}
+  .mast{border-bottom:1px solid color-mix(in srgb,var(--text) 14%,transparent)}
+  .wrap{max-width:1320px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:72px}
+  a,button{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+  .wordmark{font:600 20px var(--font-display);letter-spacing:-.045em;gap:14px}
+  .wordmark span{display:flex;color:var(--primary)}
+  .wordmark :global(svg){width:43px;height:auto}
+  nav{display:flex;align-items:center;gap:24px;font-size:14px;font-weight:500}
+  nav a,button{min-height:40px;opacity:.76}
+  nav [aria-current],a:hover,button:hover{opacity:1;color:var(--primary)}
+  button{padding:0;background:none;border:0}
+  .sun,:global(.dark) .moon{display:none}
+  :global(.dark) .sun{display:block}
+  footer.wrap{font-size:13px;opacity:.8;height:80px}
+  @media(max-width:680px){
+    .wrap{padding:0 16px;height:62px}
+    .wordmark{font-size:17px;gap:9px}
+    .wordmark :global(svg){width:32px}
+    nav{gap:16px}.play{display:none}
+  }
+  @media(max-width:370px){nav a[title]{display:none}}
+</style>
