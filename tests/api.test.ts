@@ -21,6 +21,9 @@ test('GitHub requests are scoped and deduplicated, overrides are explicit', asyn
   let calls = 0
   let renders = 0
   const get = createHandler(async (url, init) => {
+    if (url.endsWith('/readme')) {
+      return new Response('# Repo\n', { status: 200, headers: { etag: '"r1"' } })
+    }
     calls++
     expect(url).toBe('https://api.github.com/repos/author/repo')
     expect(init.signal).toBeInstanceOf(AbortSignal)
@@ -121,7 +124,8 @@ test('the shared cache survives handler replacement and separates rendering inpu
   } as unknown as Cache
   let renders = 0
   let upstream = 0
-  const fresh = () => createHandler(async () => {
+  const fresh = () => createHandler(async (url) => {
+    if (url.endsWith('/readme')) return new Response(null, { status: 404 })
     upstream++
     return Response.json(repo)
   }, async input => {
@@ -149,6 +153,9 @@ test('authenticated requests send Bearer token, never leak it, and handle 401 cl
   const secret = 'github_pat_mock_secret_value_12345'
   const seenAuth: (string | null)[] = []
   const okHandler = createHandler(async (url, init) => {
+    if (url.endsWith('/readme')) {
+      return new Response('# ![Public Tool](https://og.amansanoj.com/other-org/public-tool?format=banner)\n', { status: 200 })
+    }
     expect(url).toBe('https://api.github.com/repos/other-org/public-tool')
     seenAuth.push(new Headers(init.headers).get('authorization'))
     return Response.json({
@@ -165,6 +172,7 @@ test('authenticated requests send Bearer token, never leak it, and handle 401 cl
   expect(seenAuth).toEqual(['Bearer ' + secret])
   const okText = await ok.text()
   expect(okText).not.toContain(secret)
+  expect(JSON.parse(okText).title).toBe('Public Tool')
 
   const badAuth = createHandler(async () => new Response('Bad credentials ' + secret, { status: 401 }), echo, secret)
   const fail = await badAuth(request('/api/meta/other-org/public-tool'))
@@ -183,7 +191,8 @@ test('ETag conditional revalidation, stale fallback, and rate-limit circuit brea
 
   let calls = 0
   let mode: 'ok' | '304' | '429' | '503-then-ok' = 'ok'
-  const handler = createHandler(async (_url, init) => {
+  const handler = createHandler(async (url, init) => {
+    if (url.endsWith('/readme')) return new Response('# Repo\n', { status: 200, headers: { etag: '"r1"' } })
     calls++
     const headers = new Headers(init.headers)
     if (mode === 'ok') {
@@ -254,7 +263,8 @@ test('ETag conditional revalidation, stale fallback, and rate-limit circuit brea
   // Authenticated handler sharing the same cache is NOT blocked by the
   // unauthenticated rate-limit circuit breaker and reports safe quota headers.
   let authCalls = 0
-  const authenticated = createHandler(async (_url, init) => {
+  const authenticated = createHandler(async (url, init) => {
+    if (url.endsWith('/readme')) return new Response(null, { status: 404 })
     authCalls++
     expect(new Headers(init.headers).get('authorization')).toBe('Bearer mock_pat')
     return Response.json({
@@ -281,7 +291,8 @@ test('ETag conditional revalidation, stale fallback, and rate-limit circuit brea
 
   // Transient 503 retries once and recovers.
   let retryCalls = 0
-  const retrying = createHandler(async () => {
+  const retrying = createHandler(async (url) => {
+    if (url.endsWith('/readme')) return new Response(null, { status: 404 })
     retryCalls++
     if (retryCalls === 1) return new Response(null, { status: 503 })
     return Response.json(repo)

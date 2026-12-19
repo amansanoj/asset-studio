@@ -22,6 +22,9 @@ const worker = new Miniflare(
       })),
     ],
     outboundService: async (request) => {
+      if (request.url === 'https://api.github.com/repos/amansanoj/brand/readme') {
+        return new Response('# ![Design system](https://og.amansanoj.com/amansanoj/brand?format=banner)\n', { status: 200 })
+      }
       assert.equal(request.url, 'https://api.github.com/repos/amansanoj/brand')
       calls++
       if (live) {
@@ -47,7 +50,7 @@ try {
   for (const path of ['/api/meta/amansanoj/brand', '/api/meta/AMANsanoj/brand']) {
     const response = await get(path)
     assert.equal(response.status, 200)
-    assert.equal((await response.json()).title, 'brand')
+    assert.equal((await response.json()).title, 'Design system')
   }
   for (const path of [
     '/amansanoj/brand',

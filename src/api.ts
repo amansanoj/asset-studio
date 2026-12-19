@@ -1,4 +1,5 @@
 import { formats, parameters, reserved, validIdentifier, validOwner, controls, parseOptions } from './schema.js'
+import { extractReadmeTitle } from './readme.js'
 
 import type { RenderInput as Image } from './render.js'
 
@@ -29,6 +30,8 @@ type ErrorCode =
 type Entry<T = Text> = {
   value: T
   etag: string | null
+  readmeEtag?: string | null
+  readmeTitle?: string | null
   expires: number
   staleUntil: number
   fetchedAt: number
@@ -253,7 +256,12 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
     await cache.put(url, response).catch(() => undefined)
   }
 
-  async function githubFetch(url: string, bucket: RateBucket, etag?: string): Promise<Response> {
+  async function githubFetch(
+    url: string,
+    bucket: RateBucket,
+    etag?: string,
+    accept = 'application/vnd.github+json',
+  ): Promise<Response> {
     await checkRateLimit(bucket)
     const maxAttempts = 2
     let lastError: unknown
@@ -264,7 +272,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
           signal,
           redirect: 'manual',
           headers: {
-            Accept: 'application/vnd.github+json',
+            Accept: accept,
             'User-Agent': 'Repo-OG-Generator',
             ...(token && { Authorization: 'Bearer ' + token }),
             ...(etag && { 'If-None-Match': etag }),
@@ -310,6 +318,34 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
     throw lastError instanceof Problem ? lastError : network()
   }
 
+  async function fetchReadmeTitle(
+    name: string,
+    previousEtag?: string | null,
+    previousTitle?: string | null,
+  ): Promise<{ title: string | null; etag: string | null }> {
+    try {
+      const result = await githubFetch(
+        `https://api.github.com/repos/${name}/readme`,
+        'core',
+        previousEtag ?? undefined,
+        'application/vnd.github.raw+json',
+      )
+      if (result.status === 304 && previousEtag) {
+        return { title: previousTitle ?? null, etag: previousEtag }
+      }
+      if (!result.ok) {
+        await result.body?.cancel()
+        return { title: null, etag: null }
+      }
+      const etag = result.headers.get('etag')
+      const raw = (await result.text()).slice(0, 131_072)
+      return { title: extractReadmeTitle(raw), etag }
+    } catch {
+      // Missing, inaccessible, or rate-limited READMEs fall back gracefully to repo.name.
+      return { title: previousTitle ?? null, etag: previousEtag ?? null }
+    }
+  }
+
   async function fetchRepo(name: string, previous?: Entry<Text>): Promise<{ entry: Entry<Text>; status: CacheStatus }> {
     const result = await githubFetch('https://api.github.com/repos/' + name, 'core', previous?.etag ?? undefined)
     const now = Date.now()
@@ -338,15 +374,19 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
     if (repo?.private !== false || repo.visibility !== 'public') throw missing()
     const ownerObj = repo.owner as { login?: unknown } | undefined
     const owner = ownerObj?.login
-    const title = repo.name
-    if (typeof owner !== 'string' || typeof title !== 'string' ||
-      (owner + '/' + title).toLowerCase() !== name) throw upstream()
+    const repoName = repo.name
+    if (typeof owner !== 'string' || typeof repoName !== 'string' ||
+      (owner + '/' + repoName).toLowerCase() !== name) throw upstream()
     const description = cleanText(repo.description, parameters.description.maxLength)
     const url = cleanText(repo.homepage, parameters.url.maxLength)
+    const readme = await fetchReadmeTitle(name, previous?.readmeEtag, previous?.readmeTitle)
+    const title = readme.title || repoName
     return {
       entry: {
         value: { owner, title, description, url },
         etag: result.headers.get('etag'),
+        readmeEtag: readme.etag,
+        readmeTitle: readme.title,
         expires,
         staleUntil,
         fetchedAt: now,

@@ -9,7 +9,7 @@ export type Format = keyof typeof formats
 
 export const parameters = {
   format: { description: 'og (default), banner or github.' },
-  title: { description: 'Repository name by default. Required for manual images.', maxLength: 120 },
+  title: { description: 'Display title. Resolves from explicit override, first meaningful README H1 (text or image alt), then repository name. Required for manual images.', maxLength: 120 },
   description: { description: 'Supporting text. Leave empty to hide the description.', maxLength: 350 },
   url: { description: 'Website label (protocol prefix stripped on render, never fetched). Leave empty to hide.', maxLength: 250 },
   scale: { description: 'PNG resolution multiplier from 0.1 to 3, up to two decimals. Default 1.' },

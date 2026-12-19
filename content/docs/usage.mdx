@@ -6,9 +6,23 @@ icon: Sliders
 
 ## Read a public repository
 
-The generator uses the owner login, repository name, description and homepage. It only queries GitHub. The AS monogram stands alone in the upper-left corner with no text beside it. The repository name serves as the default main title (preserving casing and hyphens), and the homepage is displayed without its protocol prefix. The owner login is preserved internally for API requests and repository identification. A homepage is a printed label and never a source of remote artwork.
+The generator uses the owner login, repository name, README H1, description and homepage. It only queries GitHub. The AS monogram stands alone in the upper-left corner with no text beside it. The title resolves in order: explicit `title` override, first meaningful README H1 (Markdown `# Heading`, Setext `===`, or HTML `<h1>...</h1>`, using text or image `alt` text), then the original repository name. Exact authored casing and punctuation are preserved. Embedded image URLs are never fetched. The homepage is displayed without its protocol prefix. The owner login is preserved internally for API requests and repository identification. A homepage is a printed label and never a source of remote artwork.
 
-In the Playground, type `owner/` (for example `amansanoj/`) to list public repositories for an account or organization, or type two or more characters to search. Selecting a result populates the fields without an extra request. Use **Refresh** to request updated metadata explicitly.
+In the Playground, type `owner/` (for example `amansanoj/`) to list public repositories for an account or organization, or type two or more characters to search. Selecting a result populates the fields without an extra request. Use **Refresh** to request updated metadata and README title explicitly.
+
+### Recommended README conventions
+
+Both plain headings and banner image headings work:
+
+```markdown
+# Repo OG Generator
+```
+
+```markdown
+# ![Design system](https://og.amansanoj.com/amansanoj/brand?format=banner)
+```
+
+HTML `<h1>` headings and `<img alt="...">` attributes are also supported. Headings inside fenced code blocks, indented code blocks, YAML frontmatter, or HTML comments are ignored.
 
 To check the underlying values before rendering, open the metadata endpoint. Private and missing repositories both return 404.
 
