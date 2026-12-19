@@ -3,8 +3,8 @@ import {readdir} from 'node:fs/promises'
 import {render, type RenderInput} from './local.js'
 
 const defaults: RenderInput = {
-  owner:'amansanoj', title:'Repo OG Generator', format:'og', scale:1,
-  description:'Publication images for GitHub repositories', url:'og.amansanoj.com'
+  owner:'amansanoj', lockup:'repo-og-generator', title:'Repo OG Generator', format:'og', scale:1,
+  description:'Social images for GitHub repositories', url:'og.amansanoj.com'
 }
 async function save(path:string, overrides:Partial<RenderInput>){
   await writeFile(path,await render({...defaults,...overrides}))

@@ -12,6 +12,7 @@ export interface RenderInput {
   title: string;
   description: string;
   owner: string;
+  lockup?: string;
   url: string;
   scale: number;
 }
@@ -668,6 +669,26 @@ function artwork(width: number, height: number) {
   };
 }
 
+const LOCKUP_CANDIDATES = [lockup.packageFontSize, 36, 32, 28, 24] as const;
+
+async function fitLockup(
+  value: string,
+  width: number,
+): Promise<{ lines: Line[]; size: number; truncated: boolean }> {
+  if (!value) {
+    return { lines: [], size: lockup.packageFontSize, truncated: false };
+  }
+  for (const size of LOCKUP_CANDIDATES) {
+    const result = await wrap(value, width, size, ownerStyle, 1);
+    if (!result.truncated) {
+      return { ...result, size };
+    }
+  }
+  const minSize = LOCKUP_CANDIDATES.at(-1)!;
+  const fallback = await wrap(value, width, minSize, ownerStyle, 1);
+  return { ...fallback, size: minSize };
+}
+
 export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer>> {
   const { format, scale } = input;
   if (!(scale >= 0.1 && scale <= 3) || !Object.hasOwn(formats, format))
@@ -690,19 +711,16 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
   const gold = tokens.color.hex.dark.base.secondary;
   const compact = format === "banner";
   const websiteSize = compact ? 20 : 24;
-  const owner = printable(input.owner);
-  const name = owner && !owner.startsWith("@") ? "@" + owner : owner;
+  // Lockup displays the technical repository name without an @owner prefix.
+  // Legacy callers passing only `owner` (without `lockup`) fall back to owner.
+  const lockupSource = input.lockup !== undefined ? input.lockup : input.owner;
+  const lockupLabel = printable(lockupSource);
   const [identityResult, websiteResult] = await Promise.all([
-    wrap(
-      name,
-      limit - lockup.logoWidth - lockup.gap,
-      lockup.packageFontSize,
-      ownerStyle,
-      1,
-    ),
+    fitLockup(lockupLabel, limit - lockup.logoWidth - lockup.gap),
     wrap(printable(input.url), limit, websiteSize, bodyStyle, 1),
   ]);
   const identity = identityResult.lines;
+  const lockupFontSize = identityResult.size;
   const website = websiteResult.lines;
   const pkgMetric = identity[0];
   const headerHeight = Math.max(lockup.logoHeight, pkgMetric?.height ?? 0);
@@ -798,7 +816,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
         ...typeset(
           identity,
           pkgY,
-          lockup.packageFontSize,
+          lockupFontSize,
           ownerStyle,
           fg,
           ownerX,
@@ -935,9 +953,10 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
             y: pkgY,
             width: round(pkgMetric.width, 2),
             height: round(pkgMetric.height, 2),
-            fontSize: OG_CONFIG.lockup.packageFontSize,
+            fontSize: lockupFontSize,
             lineHeight: OG_CONFIG.lockup.packageLineHeight,
             gapFromLogo: OG_CONFIG.lockup.gap,
+            truncated: identityResult.truncated,
           }
         : null,
     },
@@ -978,7 +997,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
     typography: {
       display: "Instrument Sans 600",
       ui: "Geist 500",
-      packageSize: OG_CONFIG.lockup.packageFontSize,
+      packageSize: lockupFontSize,
       descriptionSize,
       websiteSize,
       titleSize,

@@ -2,9 +2,15 @@ import { preview } from './preview'
 import { formats, parseRepository, parseOptions, validOwner, type Format } from './schema'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const keys = ['owner', 'title', 'description', 'url'] as const
+const keys = ['lockup', 'title', 'description', 'url'] as const
 type Field = typeof keys[number]
 type Content = Record<Field, string>
+type MetaPayload = {
+  owner: string
+  title: string
+  description: string
+  url: string
+}
 type RepoSummary = {
   owner: string
   title: string
@@ -24,7 +30,7 @@ type DiscoverPayload = {
 }
 
 const example: Content = {
-  owner: 'amansanoj',
+  lockup: 'repo-og-generator',
   title: 'Repo OG Generator',
   description: 'Social images for GitHub repositories',
   url: 'og.amansanoj.com',
@@ -56,6 +62,7 @@ const outputSpec = get('output-spec')
 const manual: Content = { ...example }
 let overrides: Partial<Content> = {}
 let source: Content | undefined
+let sourceOwner = ''
 let github = false
 let thumb = false
 let timer: number
@@ -207,8 +214,9 @@ function highlightSuggestion(index: number) {
 function selectSuggestion(item: RepoSummary) {
   repo.value = item.fullName
   overrides = {}
+  sourceOwner = item.owner
   source = {
-    owner: item.owner,
+    lockup: item.title,
     title: item.title,
     description: item.description,
     url: item.url,
@@ -381,6 +389,9 @@ function restore() {
       const value = params.get(key)
       if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
     }
+    if (!params.has('lockup') && params.has('owner')) {
+      (params.has('repo') ? overrides : manual).lockup = params.get('owner')!
+    }
     updateOutputSpec()
     updatePreviewMode(false)
     mode(params.has('repo'))
@@ -406,11 +417,17 @@ function restore() {
           for (const key of keys) {
             if (typeof state.manual[key] === 'string') manual[key] = state.manual[key]
           }
+          if (typeof state.manual.lockup !== 'string' && typeof state.manual.owner === 'string') {
+            manual.lockup = state.manual.owner
+          }
         }
         overrides = {}
         if (state.overrides && typeof state.overrides === 'object') {
           for (const key of keys) {
             if (typeof state.overrides[key] === 'string') overrides[key] = state.overrides[key]
+          }
+          if (typeof state.overrides.lockup !== 'string' && typeof state.overrides.owner === 'string') {
+            overrides.lockup = state.overrides.owner
           }
         }
         updatePreviewMode(Boolean(state.thumb))
@@ -437,6 +454,9 @@ function restore() {
     for (const key of keys) {
       const value = params.get(key)
       if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
+    }
+    if (!params.has('lockup') && params.has('owner')) {
+      (params.has('repo') ? overrides : manual).lockup = params.get('owner')!
     }
     updateOutputSpec()
     updatePreviewMode(false)
@@ -502,9 +522,15 @@ async function update(signal: AbortSignal) {
     if (!source) {
       const response = await request('/api/meta/' + name, signal)
       const cacheHeader = response.headers.get('x-og-cache')
-      const metadata: Content = await response.json()
+      const metadata: MetaPayload = await response.json()
       signal.throwIfAborted()
-      source = metadata
+      sourceOwner = metadata.owner
+      source = {
+        lockup: metadata.title,
+        title: metadata.title,
+        description: metadata.description,
+        url: metadata.url,
+      }
       fill()
       if (cacheHeader === 'stale') {
         setSourceStatus('Showing cached repository metadata while GitHub recovers.', 'stale')
@@ -524,8 +550,13 @@ async function update(signal: AbortSignal) {
   path.search = options().toString()
   const fields = parseOptions(path.searchParams)
   const buffer = await preview({
-    owner: '', title: '', description: '', url: '',
-    ...(github ? source : undefined), ...fields,
+    owner: github ? sourceOwner : '',
+    lockup: '',
+    title: '',
+    description: '',
+    url: '',
+    ...(github ? source : undefined),
+    ...fields,
   })
   const blob = new Blob([buffer], { type: 'image/png' })
   signal.throwIfAborted()
@@ -563,6 +594,7 @@ function inspect(json: string) {
 
   // Warn clearly before export if any text block was truncated.
   const truncatedFields: string[] = []
+  if (spec.lockup?.packageName?.truncated) truncatedFields.push('repository name')
   if (spec.text?.title?.truncated) truncatedFields.push('title')
   if (spec.text?.description?.truncated) truncatedFields.push('description')
   if (spec.text?.url?.truncated) truncatedFields.push('website')

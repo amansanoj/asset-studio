@@ -9,8 +9,9 @@ export type Format = keyof typeof formats
 
 export const parameters = {
   format: { description: 'og (default), banner or github.' },
-  title: { description: 'Repository name by default. Required for manual images.', maxLength: 120 },
-  owner: { description: 'Owner label. Leave empty to hide the login.', maxLength: 60 },
+  lockup: { description: 'Repository name shown next to the monogram. Defaults to the repository name in GitHub mode. Leave empty to hide.', maxLength: 100 },
+  title: { description: 'Display title. Defaults to the repository name in GitHub mode. Required for manual images.', maxLength: 120 },
+  owner: { description: 'Repository owner metadata (legacy parameter). Preserved for API requests and backward compatibility.', maxLength: 60 },
   description: { description: 'Supporting text. Leave empty to hide the description.', maxLength: 350 },
   url: { description: 'Website label, never fetched. Leave empty to hide the homepage.', maxLength: 250 },
   scale: { description: 'PNG resolution multiplier from 0.1 to 3, up to two decimals. Default 1.' },
@@ -49,8 +50,8 @@ export function parseOptions(params: URLSearchParams) {
   if (!Object.hasOwn(formats, format) || !/^\d(?:\.\d{1,2})?$/.test(raw) ||
       scale < 0.1 || scale > 3) throw new Error('Invalid image parameters.')
 
-  const fields: Partial<Record<'owner'|'title'|'description'|'url',string>> = {}
-  for (const field of ['title', 'owner', 'description', 'url'] as const) {
+  const fields: Partial<Record<'owner'|'lockup'|'title'|'description'|'url',string>> = {}
+  for (const field of ['title', 'lockup', 'owner', 'description', 'url'] as const) {
     const value = params.get(field) ?? (field === 'title' ? params.get('reponame') : null)
     if (value === null) continue
     if (value.length > parameters[field].maxLength || (field === 'title' && !value.trim())) {
