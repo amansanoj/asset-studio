@@ -30,38 +30,42 @@ test('GitHub requests are scoped and deduplicated, overrides are explicit', asyn
   const paths = ['/api/meta/Author/Repo', '/author/repo', '/Author/Repo?scale=1.0']
   const [metadata, image, same] = await Promise.all(paths.map(async p => (await get(request(p))).json()))
   expect(metadata).toEqual({owner:'Author',title:'Repo',description:repo.description,url:repo.homepage})
-  expect(image).toEqual({...metadata,format:'og',scale:1})
+  expect(image).toEqual({title:'Repo',description:repo.description,url:repo.homepage,format:'og',scale:1})
   expect(image).toEqual(same)
   expect(calls).toBe(1)
   expect(renders).toBe(1)
-  const other = await get(request('/author/repo?description=&url=&owner=&title=A%2BB&format=banner&scale=2'))
-  expect(await other.json()).toEqual({owner:'Author',title:'A+B',description:'',url:'',format:'banner',scale:2})
+  const other = await get(request('/author/repo?description=&url=&title=A%2BB&format=banner&scale=2'))
+  expect(await other.json()).toEqual({title:'A+B',description:'',url:'',format:'banner',scale:2})
   expect(calls).toBe(1)
   expect(renders).toBe(2)
 })
 
-test('manual and legacy requests bypass GitHub and use one image cache', async () => {
+test('manual requests bypass GitHub and retired aliases are rejected', async () => {
   let calls = 0
   const get = createHandler(offline, async input => { calls++; return echo(input) })
-  for (const route of ['/manual?title=repo','/repo?variant=accent','/other?reponame=repo','/api/index?reponame=repo','/api?reponame=repo']) {
-    const result = await get(request(route))
-    expect(result.status).toBe(200)
-    expect((await result.json()).title).toBe('repo')
-  }
+  const ok = await get(request('/manual?title=repo'))
+  expect(ok.status).toBe(200)
+  expect((await ok.json()).title).toBe('repo')
   expect(calls).toBe(1)
+  expect((await get(request('/repo?variant=accent'))).status).toBe(404)
+  expect((await get(request('/api/index?reponame=repo'))).status).toBe(404)
+  expect((await get(request('/api?reponame=repo'))).status).toBe(404)
+  expect((await get(request('/manual?title=repo&owner=amansanoj'))).status).toBe(400)
+  expect((await get(request('/manual?title=repo&lockup=demo'))).status).toBe(400)
+  expect((await get(request('/manual?title=repo&variant=accent'))).status).toBe(400)
 })
 
 test('malformed inputs and static routes fail before any upstream request', async () => {
   const get = createHandler(offline, echo)
-  for (const path of ['/manual','/a/b?scale=3.01','/a/b?scale=1junk','/demo?title=%00',
-    '/demo?scale=1e0','/demo?title=a&title=b','/demo?format=constructor','/demo?bad=x',
-    '/demo?description='+'x'.repeat(351),'/demo?title=%zz','/a/%2F','/-owner/test']) {
+  for (const path of ['/manual','/a/b?scale=3.01','/a/b?scale=1junk','/manual?title=%00',
+    '/manual?scale=1e0&title=a','/manual?title=a&title=b','/manual?format=constructor&title=a','/manual?bad=x&title=a',
+    '/manual?title=a&description='+'x'.repeat(351),'/manual?title=%zz','/a/%2F','/-owner/test']) {
     expect((await get(request(path))).status).toBe(400)
   }
-  for (const path of ['/docs/start','/assets/file','/favicon.svg','/robots.txt','/sitemap.xml','/api/x','/a/b/c']) {
+  for (const path of ['/assets/file','/favicon.svg','/robots.txt','/sitemap.xml','/api/x','/a/b/c','/single']) {
     expect((await get(request(path))).status).toBe(404)
   }
-  expect((await get(request('/a','POST'))).status).toBe(405)
+  expect((await get(request('/manual','POST'))).status).toBe(405)
   expect((await get(request('/'+'x'.repeat(4100)))).status).toBe(414)
 })
 
@@ -86,18 +90,18 @@ test('private, internal, malformed, redirected and rate limited responses fail c
 test('busy renderer rejects extra unique jobs, deduplicates and recovers', async () => {
   const latch = Promise.withResolvers<Buffer>()
   const get = createHandler(offline, () => latch.promise)
-  const jobs = ['/a','/a','/b'].map(path => get(request(path)))
-  expect((await get(request('/c'))).status).toBe(503)
+  const jobs = ['/manual?title=a','/manual?title=a','/manual?title=b'].map(path => get(request(path)))
+  expect((await get(request('/manual?title=c'))).status).toBe(503)
   latch.resolve(Buffer.from('test'))
   for (const response of await Promise.all(jobs)) expect(response.status).toBe(200)
-  expect((await get(request('/c'))).status).toBe(200)
+  expect((await get(request('/manual?title=c'))).status).toBe(200)
 })
 
 test('production handler emits real PNG, cache and HEAD headers', async () => {
   const handle = createHandler(offline,render)
   const config = await handle(request('/api/config'))
   expect((await config.json()).formats.github.width).toBe(1280)
-  const path = '/demo?format=github'
+  const path = '/manual?title=demo&format=github'
   const result = await handle(request(path))
   expect(result.headers.get('content-type')).toBe('image/png')
   expect(result.headers.get('cdn-cache-control')).toContain('max-age=300')

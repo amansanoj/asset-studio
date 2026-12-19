@@ -3,7 +3,7 @@ import {readdir} from 'node:fs/promises'
 import {render, type RenderInput} from './local.js'
 
 const defaults: RenderInput = {
-  owner:'amansanoj', title:'repo-og-generator', format:'og', scale:1,
+  title:'repo-og-generator', format:'og', scale:1,
   description:'Social images for GitHub repositories', url:'og.amansanoj.com'
 }
 async function save(path:string, overrides:Partial<RenderInput>){

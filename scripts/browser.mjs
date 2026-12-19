@@ -16,13 +16,10 @@ try {
     await page.emulateMedia({colorScheme:other})
     await page.waitForFunction(mode => document.querySelector('[data-brand-favicon-live]')?.getAttribute('href') === '/assets/favicon-'+mode+'.svg', other)
     await page.waitForFunction(mode => document.documentElement.classList.contains(mode),other)
-    const redirect = await page.request.get(base+'/docs/api/',{maxRedirects:0})
-    assert.equal(redirect.status(),301)
-    assert.equal(redirect.headers().location,'/api-reference/')
     await page.close()
   }
   const direct = await browser.newPage()
-  for(const path of ["/manual?title=Demo","/legacy?variant=accent"]) {
+  for(const path of ["/manual?title=Demo","/manual?title=Demo&format=banner"]) {
     const response = await direct.goto(base+path)
     assert.equal(response.status(),200)
     assert.equal(response.headers()["content-type"],"image/png")

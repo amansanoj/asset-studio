@@ -53,8 +53,7 @@ try {
     '/amansanoj/brand',
     '/amansanoj/brand?format=banner',
     '/amansanoj/brand?format=github',
-    '/demo?variant=accent',
-    '/api/index?reponame=demo',
+    '/manual?title=demo',
   ]) {
     const response = await get(path)
     assert.equal(response.status, 200, path)

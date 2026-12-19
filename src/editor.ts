@@ -36,7 +36,6 @@ const example: Content = {
 }
 
 const STORAGE_KEY = 'repo-og-state-v1'
-const DRAFT_KEY = 'repo-og-draft'
 
 const input = (key: Field) => get<HTMLInputElement | HTMLTextAreaElement>(key)
 const repo = get<HTMLInputElement>('repository')
@@ -61,7 +60,6 @@ const outputSpec = get('output-spec')
 const manual: Content = { ...example }
 let overrides: Partial<Content> = {}
 let source: Content | undefined
-let sourceOwner = ''
 let github = false
 let thumb = false
 let timer: number
@@ -213,7 +211,6 @@ function highlightSuggestion(index: number) {
 function selectSuggestion(item: RepoSummary) {
   repo.value = item.fullName
   overrides = {}
-  sourceOwner = item.owner
   source = {
     title: item.title,
     description: item.description,
@@ -354,10 +351,6 @@ function options() {
 }
 
 function remember() {
-  const params = options()
-  if (github) params.set('repo', repo.value)
-  const draft = params.toString()
-  try { sessionStorage.setItem(DRAFT_KEY, draft) } catch {}
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       version: 1,
@@ -431,22 +424,15 @@ function restore() {
   }
 
   if (!restored) {
-    let draft = ''
-    try { draft = sessionStorage.getItem(DRAFT_KEY) ?? '' } catch {}
-    const params = new URLSearchParams(draft)
-    repo.value = params.get('repo') ?? ''
-    format.value = Object.hasOwn(formats, params.get('format') ?? '') ? params.get('format')! : 'og'
-    scale.value = /^[123]$/.test(params.get('scale') ?? '') ? params.get('scale')! : '1'
     Object.assign(manual, example)
     overrides = {}
     source = undefined
-    for (const key of keys) {
-      const value = params.get(key)
-      if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
-    }
+    repo.value = ''
+    format.value = 'og'
+    scale.value = '1'
     updateOutputSpec()
     updatePreviewMode(false)
-    mode(params.has('repo'))
+    mode(false)
   }
 }
 
@@ -510,7 +496,6 @@ async function update(signal: AbortSignal) {
       const cacheHeader = response.headers.get('x-og-cache')
       const metadata: MetaPayload = await response.json()
       signal.throwIfAborted()
-      sourceOwner = metadata.owner
       source = {
         title: metadata.title,
         description: metadata.description,
@@ -535,7 +520,6 @@ async function update(signal: AbortSignal) {
   path.search = options().toString()
   const fields = parseOptions(path.searchParams)
   const buffer = await preview({
-    owner: github ? sourceOwner : '',
     title: '',
     description: '',
     url: '',

@@ -59,13 +59,3 @@ Check HTTP status before reading an image. API errors return JSON with a human-r
 | 500 | Try a shorter manual title. Report persistent rendering errors. |
 | 502 / 504 | GitHub failed or timed out. Check for a renamed repository, retry later or switch to manual mode. |
 | 503 | The instance is busy. Wait for Retry-After before trying again. |
-
-## Backward compatibility
-
-Move existing paths and queries to og.amansanoj.com. Links using the previous hosting URL should be updated to the new hostname.
-
-A single repository name still generates a manual image. Existing /api?reponame=demo and /api/index?reponame=demo links use reponame as a title alias. An explicit title takes precedence. Keep description, url and scale in older links. Legacy variant values such as accent use the current publication design.
-
-For new integrations use /manual with title, or specify both owner and repository in the path for automatic updates.
-
-[Open example request](</awesome-repo?description=wd&url=aman.com&variant=accent>)

@@ -66,8 +66,15 @@ try {
       await page.selectOption('#format', format)
       await ready()
       const elapsed = performance.now() - t
-      const params = new URLSearchParams(await page.evaluate(() => sessionStorage.getItem('repo-og-draft')))
-      assert.equal(params.get('title'), 'Café & tools')
+      const state = JSON.parse(await page.evaluate(() => localStorage.getItem('repo-og-state-v1')))
+      assert.equal(state.manual.title, 'Café & tools')
+      const params = new URLSearchParams({
+        title: state.manual.title,
+        description: state.manual.description,
+        url: state.manual.url,
+        ...(state.format !== 'og' ? { format: state.format } : {}),
+        ...(state.scale !== '1' ? { scale: state.scale } : {}),
+      })
       const response = await fetch(base + '/manual?' + params)
       assert.equal(response.status, 200)
       const server = Buffer.from(await response.arrayBuffer())

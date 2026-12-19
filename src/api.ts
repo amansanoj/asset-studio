@@ -2,7 +2,7 @@ import { formats, parameters, reserved, validIdentifier, validOwner, controls, p
 
 import type { RenderInput as Image } from './render.js'
 
-type Text = Omit<Image, 'format' | 'scale'>
+type Text = { owner: string; title: string; description: string; url: string }
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 type Renderer = (input: Image) => Promise<Uint8Array>
 
@@ -570,34 +570,39 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
       const result = await metadata(path[2]!, path[3]!)
       return Response.json(result.value, { headers: headers(ttl, result.status, result.staleReason) })
     }
-    const alias = (first === 'api' || !first) && (path.length === 1 ||
-      (path.length === 2 && second === 'index')) && searchParams.has('reponame')
-    if (!alias && (!first || reserved.includes(first.toLowerCase()) || path.length > 2 ||
-      (path.length === 1 && /^(favicon\..*|robots\.txt|sitemap.*\.xml|.*\.(js|css|woff2?|svg|png|webmanifest))$/i.test(first)))) {
+    if (first === 'manual' && path.length === 1) {
+      let options
+      try { options = parseOptions(searchParams) }
+      catch (error) { throw invalid((error as Error).message) }
+      const input: Image = { title: '', description: '', url: '', ...options }
+      if (!input.title) throw invalid('A title is required.')
+      const png = await image(input)
+      return new Response(new Uint8Array(png), {
+        headers: {
+          ...headers(ttl),
+          'Content-Type': 'image/png',
+          'Content-Length': String(png.byteLength),
+        },
+      })
+    }
+    if (path.length !== 2 || !first || !second || reserved.includes(first.toLowerCase())) {
       throw missing()
     }
     let options
     try { options = parseOptions(searchParams) }
     catch (error) { throw invalid((error as Error).message) }
-    let content: Text = { owner: '', title: '', description: '', url: '' }
-    let cacheStatus: CacheStatus | undefined
-    let staleReason: string | undefined
-    if (!alias && path.length === 2) {
-      const fetched = await metadata(first!, second!)
-      content = fetched.value
-      cacheStatus = fetched.status
-      staleReason = fetched.staleReason
-    } else if (!alias && first !== 'manual') {
-      if (!first || first.length > parameters.title.maxLength || controls.test(first) ||
-        /[\\/]/.test(first)) throw invalid()
-      content.title = first.trim()
+    const fetched = await metadata(first, second)
+    const input: Image = {
+      title: fetched.value.title,
+      description: fetched.value.description,
+      url: fetched.value.url,
+      ...options,
     }
-    const input = { ...content, ...options }
     if (!input.title) throw invalid('A title is required.')
     const png = await image(input)
     return new Response(new Uint8Array(png), {
       headers: {
-        ...headers(ttl, cacheStatus, staleReason),
+        ...headers(ttl, fetched.status, fetched.staleReason),
         'Content-Type': 'image/png',
         'Content-Length': String(png.byteLength),
       },

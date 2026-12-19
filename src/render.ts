@@ -11,7 +11,6 @@ export interface RenderInput {
   format: keyof typeof formats;
   title: string;
   description: string;
-  owner: string;
   url: string;
   scale: number;
 }

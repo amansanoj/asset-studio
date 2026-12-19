@@ -15,7 +15,7 @@ export const parameters = {
   scale: { description: 'PNG resolution multiplier from 0.1 to 3, up to two decimals. Default 1.' },
 } as const
 
-export const reserved = ['api', 'docs', 'assets', '_astro']
+export const reserved = ['api', 'assets', '_astro', 'manual']
 
 export function validOwner(owner: string) {
   return /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(owner) &&
@@ -38,8 +38,9 @@ export const controls = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u
 export function parseOptions(params: URLSearchParams) {
   const seen = new Set<string>()
   for (const [key, value] of params) {
-    if ((!Object.hasOwn(parameters, key) && !['variant', 'reponame', 'owner', 'lockup'].includes(key)) ||
-        seen.has(key) || controls.test(value)) throw new Error('Invalid image parameters.')
+    if (!Object.hasOwn(parameters, key) || seen.has(key) || controls.test(value)) {
+      throw new Error('Invalid image parameters.')
+    }
     seen.add(key)
   }
   const format = params.get('format') ?? 'og'
@@ -50,7 +51,7 @@ export function parseOptions(params: URLSearchParams) {
 
   const fields: Partial<Record<'title'|'description'|'url',string>> = {}
   for (const field of ['title', 'description', 'url'] as const) {
-    const value = params.get(field) ?? (field === 'title' ? params.get('reponame') : null)
+    const value = params.get(field)
     if (value === null) continue
     if (value.length > parameters[field].maxLength || (field === 'title' && !value.trim())) {
       throw new Error('Invalid ' + field + '.')

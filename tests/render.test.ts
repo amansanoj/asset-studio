@@ -5,7 +5,6 @@ import { render, type RenderInput } from "../scripts/local.js";
 
 const fixture: RenderInput = {
   format: "og",
-  owner: "amansanoj",
   title: "brand",
   description: "Design system",
   url: "brand.amansanoj.com",
@@ -141,7 +140,6 @@ for (const title of [
           ...fixture,
           format: "banner",
           title,
-          owner: "w".repeat(60),
           url: "x".repeat(250),
           description: "Long description ".repeat(20),
         }),
@@ -173,7 +171,6 @@ test("Latin text is normalized and unsupported graphemes are substituted offline
       ...fixture,
       title: "Cafe\u0301 👩‍🚀",
       description: "",
-      owner: "",
       url: "",
       scale: 0.51,
     }),
@@ -203,7 +200,6 @@ test('.github description fits cleanly without truncation across all formats', a
   for (const format of ['og', 'banner', 'github'] as const) {
     const { spec } = inspect(await render({
       format,
-      owner: 'amansanoj',
       title: '.github',
       description: desc,
       url: 'github.com/amansanoj',
@@ -238,7 +234,6 @@ test('AS monogram stands alone and website strips protocol prefix', async () => 
   for (const format of ['og', 'banner', 'github'] as const) {
     const { spec } = inspect(await render({
       format,
-      owner: 'amansanoj',
       title: 'repo-og-generator',
       description: 'Social images for GitHub repositories',
       url: 'https://og.amansanoj.com/',

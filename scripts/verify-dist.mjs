@@ -9,8 +9,8 @@ const origin = 'https://og.amansanoj.com'
 const map = read('sitemap-0.xml')
 const files = readdirSync('dist',{recursive:true}).filter(file=>file.endsWith('index.html'))
 const titles = new Set()
-for (const path of ['/docs','/docs/api','/robots.txt','/favicon.svg','/sitemap-index.xml','/_astro/test.js','/og-home.png']) assert(!dynamic(path),path)
-for (const path of ['/manual','/legacy','/org/project','/api/config','/api/meta/org/project']) assert(dynamic(path),path)
+for (const path of ['/robots.txt','/favicon.svg','/sitemap-index.xml','/_astro/test.js','/og-home.png','/assets/favicon-light.svg','/single']) assert(!dynamic(path),path)
+for (const path of ['/manual','/org/project','/api/config','/api/repos','/api/meta/org/project']) assert(dynamic(path),path)
 assert(files.length>=7)
 for (const file of files) {
   const html = read(file)
