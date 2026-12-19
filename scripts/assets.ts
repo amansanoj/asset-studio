@@ -1,6 +1,6 @@
 import {writeFile} from 'node:fs/promises'
 import {guides} from '../src/docs/pages.js'
-import {render, type RenderInput} from '../src/render.js'
+import {render, type RenderInput} from './local.js'
 
 const defaults: RenderInput = {
   owner:'amansanoj', title:'Repo OG Generator', format:'og', scale:1,

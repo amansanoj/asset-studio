@@ -1,0 +1,32 @@
+import { createHandler } from './api'
+import { dynamic } from './routes.mjs'
+import { initialize, render } from './render'
+import layout from 'satori/layout.wasm'
+import raster from '@resvg/resvg-wasm/index_bg.wasm'
+import display from '@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff'
+import body from '@fontsource/geist-sans/files/geist-sans-latin-500-normal.woff'
+import logo from '@amansanoj/brand/assets/logo.svg'
+
+interface Env {
+  ASSETS: { fetch(request: Request): Promise<Response> }
+  GITHUB_TOKEN?: string
+}
+
+
+let handle: ReturnType<typeof createHandler> | undefined
+
+export default {
+  async fetch(request: Request, env: Env) {
+    if (!dynamic(new URL(request.url).pathname)) return env.ASSETS.fetch(request)
+    handle ??= createHandler(
+      fetch,
+      async (input) => {
+        await initialize(async () => ({ layout, raster, display, body, logo }))
+        return render(input)
+      },
+      env.GITHUB_TOKEN,
+      (caches as CacheStorage & { default: Cache }).default,
+    )
+    return handle(request)
+  },
+}

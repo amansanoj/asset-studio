@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { createHandler, handle } from '../src/api.js'
+import { render } from '../scripts/local.js'
+import { createHandler } from '../src/api.js'
 import { parseRepository } from '../src/schema.js'
 
 const request = (path: string, method = 'GET') => new Request('https://example.org' + path, { method })
@@ -93,16 +94,48 @@ test('busy renderer rejects extra unique jobs, deduplicates and recovers', async
 })
 
 test('production handler emits real PNG, cache and HEAD headers', async () => {
+  const handle = createHandler(offline,render)
   const config = await handle(request('/api/config'))
   expect((await config.json()).formats.github.width).toBe(1280)
   const path = '/demo?format=github'
   const result = await handle(request(path))
   expect(result.headers.get('content-type')).toBe('image/png')
-  expect(result.headers.get('vercel-cdn-cache-control')).toContain('max-age=300')
+  expect(result.headers.get('cdn-cache-control')).toContain('max-age=300')
   const png = Buffer.from(await result.arrayBuffer())
   expect(png.toString('ascii',1,4)).toBe('PNG')
   expect(png.readUInt32BE(16)).toBe(1280)
   const head = await handle(request(path,'HEAD'))
   expect(await head.text()).toBe('')
   expect(head.headers.get('content-length')).toBe(String(png.length))
+})
+
+test('the shared cache survives handler replacement and separates rendering inputs', async () => {
+  const store = new Map<string,Response>()
+  const cache = {
+    async match(key:string) { return store.get(key)?.clone() },
+    async put(key:string,response:Response) { store.set(key,response.clone()) }
+  } as unknown as Cache
+  let renders = 0
+  let upstream = 0
+  const fresh = () => createHandler(async () => {
+    upstream++
+    return Response.json(repo)
+  }, async input => {
+    renders++
+    return echo(input)
+  }, undefined, cache)
+  const result = async (path:string) => (await fresh()(request(path))).json()
+  const original = await result('/Author/Repo')
+  expect(await result('/author/repo?scale=1.00&format=og')).toEqual(original)
+  expect(renders).toBe(1)
+  for(const query of ['title=changed','owner=','url=','description=','format=banner','scale=2']){
+    expect(await result('/author/repo?'+query)).not.toEqual(original)
+  }
+  expect(upstream).toBe(1)
+  expect(renders).toBe(7)
+  expect(store.size).toBe(8)
+  for(const [url,response] of store){
+    expect(url).toMatch(/^https:\/\/og\.amansanoj\.com\/\.cache\/[a-f0-9]{64}$/)
+    expect(response.headers.get('cache-control')).toContain('max-age=300')
+  }
 })

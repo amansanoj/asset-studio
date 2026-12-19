@@ -40,6 +40,8 @@ export const guides: Guide[] = [
         id: 'playground', heading: 'Try it in the playground',
         paragraphs: [
           'Paste a GitHub URL or owner/repository into the GitHub input. Choose a format, check the preview at a small size and adjust the title if it wraps awkwardly. Download the PNG for a fixed snapshot or copy the URL for a live image.',
+          'The playground renders in a dedicated browser worker. The first preview loads Satori layout, Resvg WebAssembly and local fonts. Once the first image appears, keep the tab open to edit, inspect and download manual images offline. A reload, a new repository or recovery after a worker failure can require a connection.',
+          'Selecting a repository requests only public metadata. Edits reuse that selection. Refresh asks the metadata endpoint again and can return its cached result. Manual inputs stay in the tab and its URL fragment. Anyone with that fragment can read them. Opening or embedding a copied image URL sends its parameters to the image service.',
           'This example uses manual text so you can reproduce it without a GitHub account or an API request to GitHub.',
         ],
         request: example, preview: 'og',
@@ -77,7 +79,7 @@ export const guides: Guide[] = [
       {
         id: 'manual', heading: 'Generate without GitHub',
         paragraphs: [
-          'Use manual mode for unpublished projects or when you want consistent text between releases. Supply a title and include only the supporting fields you need. All inputs are public in the request URL and may appear in caches and logs.',
+          'Use manual mode for unpublished projects or when you want consistent text between releases. Supply a title and include only the supporting fields you need. When you share a dynamic URL the inputs are public and may appear in caches and logs. Share the downloaded file to avoid sending the request.',
         ],
         request: '/manual?title=Field%20notes&description=A%20guide%20to%20local%20plants',
       },
@@ -165,6 +167,7 @@ export const guides: Guide[] = [
       {
         id: 'legacy', heading: 'Backward compatibility',
         paragraphs: [
+          'Move existing paths and queries to og.amansanoj.com. Links using repo-og-generator.vercel.app depend on retaining the former Vercel deployment. Cloudflare cannot serve that hostname.',
           'A single repository name still generates a manual image. Existing /api?reponame=demo and /api/index?reponame=demo links use reponame as a title alias. An explicit title takes precedence. Keep description, url and scale in older links. Legacy variant values such as accent use the current publication design.',
           'For new integrations use /manual with title, or specify both owner and repository in the path for automatic updates.',
         ],
@@ -211,12 +214,12 @@ export const guides: Guide[] = [
   },
   {
     group: 'Engineering', slug: 'self-hosting', title: 'Self-hosting',
-    description: 'Run the generator locally, configure GitHub access and deploy on Vercel.',
+    description: 'Run the generator locally, configure GitHub access and deploy to Cloudflare Workers.',
     sections: [
       {
         id: 'development', heading: 'Local development',
         paragraphs: [
-          'Install Node.js 24 and Bun 1.4.5. Use the development command to serve static Astro pages alongside the image API. A static file server alone cannot generate PNGs.',
+          'Install Node.js 24 and Bun 1.4.5. The development command builds Astro and starts Wrangler on port 3000. Rebuild after editing the static pages. A static file server alone cannot generate PNGs.',
         ],
         code: 'git clone https://github.com/amansanoj/repo-og-generator.git\ncd repo-og-generator\nbun install --frozen-lockfile\nbun run dev',
       },
@@ -224,20 +227,29 @@ export const guides: Guide[] = [
         id: 'authentication', heading: 'GitHub authentication',
         paragraphs: [
           'Start without credentials for public repositories. If you need additional request capacity, create a fine-grained GitHub token for public repositories with read-only metadata access. Give it a short expiration. Export GITHUB_TOKEN in the server process and restart development.',
-          'On Vercel, add GITHUB_TOKEN in Project Settings → Environment Variables. Mark it sensitive, select the required environments and redeploy. Never put it in a PUBLIC_ variable, a URL or browser code. Private repositories remain unavailable.',
+          'In Workers & Pages, open repo-og-generator → Settings → Variables and Secrets. Add GITHUB_TOKEN as a Secret and deploy. For local use set it in .dev.vars. Neither the browser nor the deployment job needs that token.',
         ],
       },
       {
-        id: 'deployment', heading: 'Deploy on Vercel',
+        id: 'deployment', heading: 'Deploy to Cloudflare',
         paragraphs: [
-          'Import your fork with the repository root as the project directory. Use Node.js 24 and the checked-in build and routing settings. Verify the playground, a manual PNG, a public repository and /api/config at the deployment hostname.',
-          'For a custom domain, add your hostname under Project Settings → Domains. Create the DNS record Vercel displays at your DNS provider and wait for certificate issuance. Keep the existing Vercel hostname active for embedded images. Update the site origin for canonical links in your fork.',
+          'Enable Workers on your account and select a workers.dev subdomain. Copy the account ID. Create a custom API token with Account → Workers Scripts → Edit restricted to that account. No DNS or zone permission is needed for this workflow.',
+          'In GitHub Settings → Environments create production, restrict it to main and add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as environment secrets. Set the repository Actions variable CLOUDFLARE_DEPLOY to true. Run Verify on main. Only the latest verified main commit can deploy. Leave the variable unset to run verification alone.',
+          'Check the workers.dev address at /, /docs/, /api/config and /manual?title=Test. In the Worker settings choose Domains & Routes → Add → Custom Domain. Enter og.amansanoj.com in an active Cloudflare zone, confirm DNS and wait for TLS. Forks should update the canonical origin and asset labels. No provider Git integration is needed.',
         ],
+      },
+      {
+        id: 'limits', heading: 'Plan for cache misses',
+        paragraphs: [
+          'Static pages and local edits avoid rendering on Workers. External image embeds require a server render on a cache miss. Local workerd measurements exceeded the Free plan’s 10 ms CPU budget. Plan for Workers Paid for reliable dynamic images. No subscription is activated by this project.',
+          'The isolate memory limit is 128 MB. Test your largest scale and monitor CPU and memory errors in Workers observability. Local process memory includes the emulator and cannot establish production isolate usage.',
+        ],
+        link: ['https://developers.cloudflare.com/workers/platform/limits/', 'Cloudflare platform limits'],
       },
       {
         id: 'caching', heading: 'Caching and freshness',
         paragraphs: [
-          'GitHub metadata can stay in a warm instance for five minutes before revalidation with an ETag when available. If revalidation fails, the generator returns an error instead of serving stale repository details. Resolved inputs identify rendered PNGs in a bounded memory cache. Browsers can reuse images for one minute and the CDN for five. Allow about eleven minutes for changes to pass through these layers.',
+          'GitHub metadata can stay in a warm instance for five minutes before revalidation with an ETag when available. If revalidation fails, the generator returns an error instead of serving stale repository details. The Cloudflare Cache API stores public metadata and PNGs for five minutes per data center. All resolved fields, scale and format identify the image. A warm isolate keeps up to 64 images within 4 MiB. Browsers can reuse images for one minute. Hashed rendering assets are immutable for a year. Allow about eleven minutes for changes to pass through these layers.',
           'GitHub and social platforms can cache their own copies longer. Compare the metadata endpoint with the original PNG before debugging an embed. Download and upload a new static social preview separately.',
         ],
       },
@@ -251,8 +263,8 @@ export const guides: Guide[] = [
       {
         id: 'maintenance', heading: 'Maintain the renderer',
         paragraphs: [
-          'The server combines public metadata and overrides, measures local fonts in Satori, rasterizes SVG with Resvg and writes the PNG metadata. Identical resolved inputs in the same runtime produce repeatable images. GitHub content can change independently.',
-          'When updating the brand, compare the upstream publication renderer with src/render.ts. Rebuild static images, inspect the diff and verify the native rasterizer on the deployment platform. Monitor upstream rate limits and configure provider traffic limits for public deployments.',
+          'The browser worker, Cloudflare Worker and build scripts share src/render.ts. Each initializes the same layout and rasterization modules once. Satori measures local fonts, Resvg rasterizes the SVG and the shared renderer writes PNG metadata. The inspector reads that PNG directly. Identical resolved inputs in the same runtime produce repeatable images. GitHub content can change independently.',
+          'When updating the brand, compare the upstream publication renderer with src/render.ts. Rebuild static images, inspect the diff and compare WASM results in Chromium and workerd. Monitor upstream rate limits and configure provider traffic limits for public deployments.',
         ],
         code: 'bun run check\nbun test\nbun run assets\nbun run build',
         link: ['https://github.com/amansanoj/brand/blob/main/docs/src/lib/og.ts', 'View the upstream renderer'],

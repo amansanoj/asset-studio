@@ -16,7 +16,7 @@ export const parameters = {
   scale: { description: 'PNG resolution multiplier from 0.1 to 3, up to two decimals. Default 1.' },
 } as const
 
-export const reserved = ['api', 'docs', 'assets', '_astro', '_vercel']
+export const reserved = ['api', 'docs', 'assets', '_astro']
 
 export function validIdentifier(owner: string, repo: string) {
   return /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(owner) &&
@@ -29,4 +29,30 @@ export function parseRepository(input: string): string | null {
   const value = input.trim().replace(/^https?:\/\/(?:www\.)?github\.com\//i, '').replace(/\/$/, '')
   const [owner, repo, rest] = value.split('/')
   return owner && repo && rest === undefined && validIdentifier(owner, repo) ? value : null
+}
+
+export const controls = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffd]/u
+export function parseOptions(params: URLSearchParams) {
+  const seen = new Set<string>()
+  for (const [key, value] of params) {
+    if ((!Object.hasOwn(parameters, key) && !['variant', 'reponame'].includes(key)) ||
+        seen.has(key) || controls.test(value)) throw new Error('Invalid image parameters.')
+    seen.add(key)
+  }
+  const format = params.get('format') ?? 'og'
+  const raw = params.get('scale') ?? '1'
+  const scale = Number(raw)
+  if (!Object.hasOwn(formats, format) || !/^\d(?:\.\d{1,2})?$/.test(raw) ||
+      scale < 0.1 || scale > 3) throw new Error('Invalid image parameters.')
+
+  const fields: Partial<Record<'owner'|'title'|'description'|'url',string>> = {}
+  for (const field of ['title', 'owner', 'description', 'url'] as const) {
+    const value = params.get(field) ?? (field === 'title' ? params.get('reponame') : null)
+    if (value === null) continue
+    if (value.length > parameters[field].maxLength || (field === 'title' && !value.trim())) {
+      throw new Error('Invalid ' + field + '.')
+    }
+    fields[field] = value.trim()
+  }
+  return { format: format as Format, scale, ...fields }
 }

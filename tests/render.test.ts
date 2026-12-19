@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { crc32, inflateSync } from "node:zlib";
 import tokens from "@amansanoj/brand/tokens" with { type: "json" };
-import { render, type RenderInput } from "../src/render.js";
+import { render, type RenderInput } from "../scripts/local.js";
 
 const fixture: RenderInput = {
   format: "og",
@@ -190,3 +190,12 @@ test("unsupported output dimensions are rejected before rendering", async () => 
   await expect(render({ ...fixture, scale: 3.01 })).rejects.toThrow();
   await expect(render({ ...fixture, scale: 0 })).rejects.toThrow();
 });
+
+test('concurrent initialization shares one engine per isolate', async () => {
+  const { initialize } = await import('../src/render.js')
+  await render(fixture)
+  const fail = async () => { throw Error('initialized twice') }
+  const first = initialize(fail)
+  expect(initialize(fail)).toBe(first)
+  await first
+})

@@ -2,15 +2,13 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+import {dynamic} from '../src/routes.mjs'
+
 const read = name => readFileSync(join('dist',name),'utf8')
 const origin = 'https://og.amansanoj.com'
 const map = read('sitemap-0.xml')
 const files = readdirSync('dist',{recursive:true}).filter(file=>file.endsWith('index.html'))
 const titles = new Set()
-const routes = JSON.parse(readFileSync('vercel.json','utf8')).routes
-  .filter(route => route.dest === '/api/index')
-  .map(route => new RegExp('^' + route.src + '$'))
-const dynamic = path => routes.some(re=>re.test(path))
 for (const path of ['/docs','/docs/api','/robots.txt','/favicon.svg','/sitemap-index.xml','/_astro/test.js','/og-home.png']) assert(!dynamic(path),path)
 for (const path of ['/manual','/legacy','/org/project','/api/config','/api/meta/org/project']) assert(dynamic(path),path)
 assert(files.length>=7)

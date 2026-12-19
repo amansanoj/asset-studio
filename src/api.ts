@@ -1,10 +1,10 @@
-import { formats, parameters, reserved, validIdentifier, type Format } from './schema.js'
+import { formats, parameters, reserved, validIdentifier, controls, parseOptions } from './schema.js'
 
 import type { RenderInput as Image } from './render.js'
 
 type Text = Omit<Image, 'format' | 'scale'>
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>
-type Renderer = (input: Image) => Promise<Buffer>
+type Renderer = (input: Image) => Promise<Uint8Array>
 type Entry = { value: Text; etag: string | null; expires: number }
 
 class Problem extends Error {
@@ -16,47 +16,21 @@ class Problem extends Error {
 const invalid = () => new Problem(400, 'Invalid image parameters.')
 const missing = () => new Problem(404, 'Public repository or route not found.')
 const upstream = () => new Problem(502, 'GitHub metadata unavailable.')
-const controls = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffd]/u
 const ttl = 300
 
 function headers(seconds = ttl) {
   return {
     'Cache-Control': 'public, max-age=60',
-    'Vercel-CDN-Cache-Control': 'public, max-age=' + seconds,
+    'CDN-Cache-Control': 'public, max-age=' + seconds,
     'X-Content-Type-Options': 'nosniff',
   }
 }
 
-function parseOptions(params: URLSearchParams) {
-  const seen = new Set<string>()
-  for (const [key, value] of params) {
-    if ((!Object.hasOwn(parameters, key) && !['variant', 'reponame'].includes(key)) ||
-        seen.has(key) || controls.test(value)) throw invalid()
-    seen.add(key)
-  }
-  const format = params.get('format') ?? 'og'
-  const raw = params.get('scale') ?? '1'
-  const scale = Number(raw)
-  if (!Object.hasOwn(formats, format) || !/^\d(?:\.\d{1,2})?$/.test(raw) ||
-      scale < 0.1 || scale > 3) throw invalid()
-
-  const fields: Partial<Text> = {}
-  for (const field of ['title', 'owner', 'description', 'url'] as const) {
-    const value = params.get(field) ?? (field === 'title' ? params.get('reponame') : null)
-    if (value === null) continue
-    if (value.length > parameters[field].maxLength || (field === 'title' && !value.trim())) {
-      throw new Problem(400, 'Invalid ' + field + '.')
-    }
-    fields[field] = value.trim()
-  }
-  return { format: format as Format, scale, ...fields }
-}
-
 // Reject redirects, including those to renamed repositories. Never forward a token.
-async function lookup(fetcher: Fetcher, name: string, previous?: Entry): Promise<Entry> {
+async function lookup(fetcher: Fetcher, name: string, previous?: Entry, token?:string): Promise<Entry> {
   const signal = AbortSignal.timeout(5000)
   try {
-    const token = process.env.GITHUB_TOKEN
+
     const result = await fetcher('https://api.github.com/repos/' + name, {
       signal,
       redirect: 'manual',
@@ -111,11 +85,24 @@ function singleFlight<T>(limit: number) {
   }
 }
 
-export function createHandler(fetcher: Fetcher, render: Renderer) {
+export function createHandler(fetcher: Fetcher, render: Renderer, token?:string, cache?:Cache) {
+  // The cache is per data center. Only validated public metadata and final PNGs enter it.
+  async function shared<T>(key:string, read:(r:Response)=>Promise<T>, compute:()=>Promise<T>, encode:(value:T)=>Response) {
+    if (!cache) return compute()
+    const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
+    const url = 'https://og.amansanoj.com/.cache/' + Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,'0')).join('')
+    const hit = await cache.match(url).catch(()=>undefined)
+    if (hit) return read(hit)
+    const value = await compute()
+    const response = encode(value)
+    response.headers.set('Cache-Control','public, max-age=' + ttl)
+    await cache.put(url,response).catch(()=>undefined)
+    return value
+  }
   const repos = new Map<string, Entry>()
-  const images = new Map<string, Buffer>()
+  const images = new Map<string, Uint8Array>()
   const getRepo = singleFlight<Entry>(8)
-  const getImage = singleFlight<Buffer>(2)
+  const getImage = singleFlight<Uint8Array>(2)
   let bytes = 0
 
   async function metadata(owner: string, title: string) {
@@ -124,7 +111,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer) {
     const entry = repos.get(key)
     if (entry && entry.expires > Date.now()) return entry.value
     const result = await getRepo(key, async () => {
-      const fresh = await lookup(fetcher, key, entry)
+      const fresh = await shared<Entry>('github:'+key, r=>r.json(), () => lookup(fetcher, key, entry, token), value=>Response.json(value))
       repos.delete(key)
       if (repos.size >= 256) repos.delete(repos.keys().next().value!)
       repos.set(key, fresh)
@@ -142,10 +129,11 @@ export function createHandler(fetcher: Fetcher, render: Renderer) {
       return cached
     }
     return getImage(key, async () => {
-      const png = await render(input)
+      const png = await shared<Uint8Array>('png:'+key, async r=>new Uint8Array(await r.arrayBuffer()),
+        () => render(input), data=>new Response(new Uint8Array(data)))
       images.set(key, png)
       bytes += png.byteLength
-      while (images.size > 64 || bytes > 32 * 1024 ** 2) {
+      while (images.size > 64 || bytes > 4 * 1024 ** 2) {
         const [oldest, data] = images.entries().next().value!
         images.delete(oldest)
         bytes -= data.byteLength
@@ -176,7 +164,9 @@ export function createHandler(fetcher: Fetcher, render: Renderer) {
         (path.length === 1 && /^(favicon\..*|robots\.txt|sitemap.*\.xml|.*\.(js|css|woff2?|svg|png|webmanifest))$/i.test(first)))) {
       throw missing()
     }
-    const options = parseOptions(searchParams)
+    let options
+    try { options = parseOptions(searchParams) }
+    catch (error) { throw new Problem(400, (error as Error).message) }
     let content: Text = { owner: '', title: '', description: '', url: '' }
     if (!alias && path.length === 2) content = await metadata(first!, second!)
     else if (!alias && first !== 'manual') {
@@ -210,5 +200,3 @@ export function createHandler(fetcher: Fetcher, render: Renderer) {
     return request.method === 'HEAD' ? new Response(null, response) : response
   }
 }
-
-export const handle = createHandler(fetch, async input => (await import('./render.js')).render(input))

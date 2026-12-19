@@ -7,16 +7,19 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "ASTRO_TELEMETRY_DISABLED=1 NODE_USE_ENV_PROXY=1 astro dev",
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && node scripts/verify-dist.mjs",
+    "dev": "bun run build && bun run serve",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && bun scripts/examples.ts && node scripts/verify-dist.mjs",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
-    "assets": "bun scripts/assets.ts"
+    "assets": "bun scripts/assets.ts",
+    "serve": "wrangler dev --local --ip 127.0.0.1 --port 3000",
+    "bundle": "wrangler deploy --dry-run --outdir .wrangler/bundle",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@amansanoj/brand": "4.0.2",
     "@fontsource/geist-sans": "5.3.1",
     "@fontsource/instrument-sans": "5.3.1",
-    "@resvg/resvg-js": "2.6.2",
+    "@resvg/resvg-wasm": "2.6.2",
     "satori": "0.67.1"
   },
   "devDependencies": {
@@ -26,7 +29,9 @@
     "@types/bun": "1.4.5",
     "@types/node": "24",
     "astro": "7.5.2",
+    "miniflare": "5.20261216.0",
     "playwright": "1.66.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "wrangler": "4.176.0"
   }
 }

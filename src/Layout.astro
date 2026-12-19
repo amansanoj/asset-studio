@@ -35,7 +35,7 @@ const schema = {
     <title>{page}</title>
     <meta name="description" content={description}/>
     <link rel="canonical" href={canonical}/>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+    <link rel="icon" href={"data:image/svg+xml," + encodeURIComponent(logo)} type="image/svg+xml"/>
     <meta property="og:type" content={docs?'article':'website'}/>
     <meta property="og:title" content={page}/>
     <meta property="og:description" content={description}/>

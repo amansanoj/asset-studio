@@ -1,4 +1,5 @@
-import { formats, parseRepository } from './schema'
+import { preview } from './preview'
+import { formats, parseRepository, parseOptions } from './schema'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const keys = ['owner', 'title', 'description', 'url'] as const
@@ -37,6 +38,7 @@ function fill() {
 function mode(useGithub: boolean) {
   github = useGithub
   get('lookup').hidden = !github
+  get('refresh').hidden = !github
   get('github').setAttribute('aria-pressed', String(github))
   get('manual').setAttribute('aria-pressed', String(!github))
   fill()
@@ -106,7 +108,7 @@ function schedule(delay = 0) {
 }
 
 async function request(url: string, signal: AbortSignal) {
-  const response = await fetch(url, {signal})
+  const response = await fetch(url, {signal,cache:'no-cache'})
   if (!response.ok) {
     const issue = await response.json().catch(() => null)
     throw new Error(issue?.error || 'Unable to generate this image.')
@@ -137,8 +139,12 @@ async function update(signal: AbortSignal) {
 
   const path = new URL('/' + (github ? name : 'manual'), location.origin)
   path.search = options().toString()
-  const blob = await (await request(path.href, signal)).blob()
-  const buffer = await blob.arrayBuffer()
+  const fields = parseOptions(path.searchParams)
+  const buffer = await preview({
+    owner:'', title:'', description:'', url:'',
+    ...(github ? source : undefined), ...fields
+  })
+  const blob = new Blob([buffer],{type:'image/png'})
   signal.throwIfAborted()
   const json = description(buffer)
   inspect(json)
@@ -215,6 +221,11 @@ for (const key of keys) {
     changed(360)
   }
 }
+get('refresh').onclick = () => {
+  source = undefined
+  fill()
+  schedule()
+}
 repo.oninput = () => {
   source = undefined
   overrides = {}
@@ -272,3 +283,7 @@ window.addEventListener('hashchange', () => {
   else restore()
 })
 restore()
+
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) URL.revokeObjectURL(objectURL)
+})

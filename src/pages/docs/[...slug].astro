@@ -53,7 +53,7 @@ const search = guides.flatMap(page => page.sections.map(section => ({
             <tr><th scope="row"><code>{row[0]}</code></th><td>{row[1]}</td></tr>
           )}</tbody>
         </table>}
-        {section.preview && <img src={section.request} width={formats[section.preview].width} height={formats[section.preview].height}
+        {section.preview && <img src={'/example-'+section.preview+'.png'} width={formats[section.preview].width} height={formats[section.preview].height}
           alt={'Example ' + formats[section.preview].label + ' for the personal design system by amansanoj'} loading="lazy"/>}
         {[section.request && origin + section.request, section.code?.replaceAll('{origin}',origin)].map((value,i) => value &&
           <div class="snippet">

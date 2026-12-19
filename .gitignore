@@ -26,8 +26,10 @@ lerna-debug.log*
 
 # misc
 .DS_Store
-.vercel
+.wrangler
 .env*.local
 
 dist/
 .astro/
+
+.dev.vars*

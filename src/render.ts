@@ -1,15 +1,11 @@
 // Adapted from amansanoj/brand docs/src/lib/og.ts at 5d297ccf275963936a8b8fe20b2a531c6a75c94a.
 // Upstream owns publication proportions, line scoring, fonts and construction metadata.
 // Repository fields, overflow decisions and scaled integer pixel geometry live here.
-import fs from "node:fs";
-import { createRequire } from "node:module";
-import satori from "satori";
-import { Resvg } from "@resvg/resvg-js";
+import satori, {init} from "satori/standalone";
+import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import tokens from "@amansanoj/brand/tokens" with { type: "json" };
 import { formats } from "./schema.js";
 
-const require = createRequire(import.meta.url);
-const LOGO_PATH = require.resolve("@amansanoj/brand/assets/logo.svg");
 
 export interface RenderInput {
   format: keyof typeof formats;
@@ -68,12 +64,33 @@ export const OG_CONFIG = {
 } as const;
 type LoadedFont = {
   name: string;
-  data: Buffer;
+  data: ArrayBuffer;
   weight: 500 | 600;
   style: "normal";
 };
 
-let cachedFonts: LoadedFont[] | null = null;
+export interface Resources {
+  layout: WebAssembly.Module | ArrayBuffer;
+  raster: WebAssembly.Module | ArrayBuffer;
+  display: ArrayBuffer;
+  body: ArrayBuffer;
+  logo: string;
+}
+let fonts: LoadedFont[];
+let logo: string;
+let ready: Promise<void> | undefined;
+
+// An isolate owns one layout engine and rasterizer. Concurrent jobs share startup.
+export function initialize(load: () => Promise<Resources>) {
+  return ready ??= load().then(async assets => {
+    await Promise.all([init(assets.layout), initWasm(assets.raster)]);
+    fonts = [
+      {name:"Instrument Sans", data:assets.display, weight:600, style:"normal"},
+      {name:"Geist", data:assets.body, weight:500, style:"normal"},
+    ];
+    logo = assets.logo;
+  });
+}
 const cachedLogoDataUris = new Map<string, string>();
 
 // Precomputed CRC32 table for portable deterministic PNG tEXt chunk injection (zero deps)
@@ -89,7 +106,7 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(buf: Buffer): number {
+function crc32(buf: Uint8Array): number {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
     c = CRC_TABLE[(c ^ buf[i]!) & 0xff]! ^ (c >>> 8);
@@ -97,18 +114,24 @@ function crc32(buf: Buffer): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function createTextChunk(keyword: string, text: string): Buffer {
-  const type = Buffer.from("tEXt", "ascii");
-  const data = Buffer.concat([
-    Buffer.from(keyword, "latin1"),
-    Buffer.from([0x00]),
-    Buffer.from(text, "latin1"),
-  ]);
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length, 0);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(Buffer.concat([type, data])), 0);
-  return Buffer.concat([length, type, data, crc]);
+function joinBytes(parts: Uint8Array[]) {
+  const result = new Uint8Array(parts.reduce((n,p) => n+p.length,0));
+  let offset=0;
+  for (const part of parts) {
+    result.set(part,offset);
+    offset+=part.length;
+  }
+  return result;
+}
+
+function createTextChunk(keyword: string, text: string) {
+  const payload = new TextEncoder().encode("tEXt" + keyword + "\0" + text);
+  const chunk = new Uint8Array(payload.length+8);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0,payload.length-4);
+  chunk.set(payload,4);
+  view.setUint32(payload.length+4,crc32(payload));
+  return chunk;
 }
 
 export interface RectSpec {
@@ -130,7 +153,7 @@ export interface ArtworkRectangle extends RectSpec {
     | "darkText";
 }
 
-const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG_MAGIC = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function gcd(a: number, b: number): number {
   let x = Math.abs(Math.round(a));
@@ -163,17 +186,17 @@ function hexToRgbTuple(hex: string): readonly [number, number, number] {
  * Leaves IDAT and IEND bytes untouched — zero re-encoding.
  */
 function embedConstructionMetadata(
-  png: Buffer,
+  png: Uint8Array,
   entries: Record<string, string>,
-): Buffer {
-  if (!png.subarray(0, 8).equals(PNG_MAGIC)) {
+) {
+  if (!PNG_MAGIC.every((v,i) => png[i] === v)) {
     throw new Error("Invalid PNG structure: bad signature");
   }
   let offset = 8;
   let firstIdatOffset = -1;
   while (offset + 12 <= png.length) {
-    const len = png.readUInt32BE(offset);
-    const type = png.subarray(offset + 4, offset + 8).toString("ascii");
+    const len = new DataView(png.buffer,png.byteOffset).getUint32(offset);
+    const type = String.fromCharCode(...png.subarray(offset + 4, offset + 8));
     if (offset === 8 && type !== "IHDR") {
       throw new Error("Invalid PNG structure: IHDR must be first chunk");
     }
@@ -188,51 +211,19 @@ function embedConstructionMetadata(
     throw new Error("Invalid PNG structure: missing IDAT chunk");
   }
   const chunks = Object.entries(entries).map(([k, v]) => createTextChunk(k, v));
-  return Buffer.concat([
+  return joinBytes([
     png.subarray(0, firstIdatOffset),
     ...chunks,
     png.subarray(firstIdatOffset),
   ]);
 }
 
-function loadFonts(): LoadedFont[] {
-  if (cachedFonts) return cachedFonts;
-  cachedFonts = [
-    {
-      name: "Instrument Sans",
-      data: fs.readFileSync(
-        require.resolve(
-          "@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
-        ),
-      ),
-      weight: 600,
-      style: "normal",
-    },
-    {
-      name: "Geist",
-      data: fs.readFileSync(
-        require.resolve(
-          "@fontsource/geist-sans/files/geist-sans-latin-500-normal.woff",
-        ),
-      ),
-      weight: 500,
-      style: "normal",
-    },
-  ];
-  return cachedFonts;
-}
-
-/**
- * Loads the canonical assets/logo.svg and returns a base64 data URI with the
- * requested canonical fill color applied, preserving viewBox, paths, transforms,
- * and fill rules intact.
- */
 function loadLogoDataUri(fillColor: string): string {
   const existing = cachedLogoDataUris.get(fillColor);
   if (existing) return existing;
-  const raw = fs.readFileSync(LOGO_PATH, "utf8");
+  const raw = logo;
   const tinted = raw.replace(/fill="(?!none")[^"]*"/g, `fill="${fillColor}"`);
-  const uri = `data:image/svg+xml;base64,${Buffer.from(tinted, "utf8").toString("base64")}`;
+  const uri = `data:image/svg+xml;base64,${btoa(tinted)}`;
   cachedLogoDataUris.set(fillColor, uri);
   return uri;
 }
@@ -325,7 +316,7 @@ type Line = { text: string; width: number; height: number };
 async function measure(texts: string[], size: number, style: Style) {
   const metrics = await measureLines(
     [...new Set(texts)],
-    loadFonts()[style.font]!,
+    fonts[style.font]!,
     size,
     style.lineHeight,
     style.letterSpacing,
@@ -576,7 +567,7 @@ function artwork(width: number, height: number) {
   };
 }
 
-export async function render(input: RenderInput): Promise<Buffer> {
+export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer>> {
   const { format, scale } = input;
   if (!(scale >= 0.1 && scale <= 3) || !Object.hasOwn(formats, format))
     throw new RangeError("Invalid canvas");
@@ -589,7 +580,7 @@ export async function render(input: RenderInput): Promise<Buffer> {
   const maxContentWidth =
     Math.round(design.width * OG_CONFIG.editorialRatio) - 2 * paddingX;
   const limit = maxContentWidth - typography.opticalClearance;
-  const fonts = loadFonts();
+  if (!fonts) throw new Error("Renderer is not initialized");
   const bg = tokens.color.hex.dark.base.background;
   const fg = tokens.color.hex.dark.base.text;
   const muted = tokens.color.hex.dark.text["300"];
@@ -756,9 +747,13 @@ export async function render(input: RenderInput): Promise<Buffer> {
     .join("");
   const paths = svg.slice(svg.indexOf(">") + 1, svg.lastIndexOf("</svg>"));
   const composite = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}"><g transform="scale(${width / design.width} ${height / design.height})">${paths}</g>${blocks}</svg>`;
-  const rawPng = new Resvg(composite, { font: { loadSystemFonts: false } })
-    .render()
-    .asPng();
+  const rasterizer = new Resvg(composite, { font: { loadSystemFonts: false } });
+  let rawPng: Uint8Array;
+  try {
+    const image = rasterizer.render();
+    try { rawPng = image.asPng(); }
+    finally { image.free(); }
+  } finally { rasterizer.free(); }
 
   function support(lines: Line[], y: number, size: number) {
     return lines.length
