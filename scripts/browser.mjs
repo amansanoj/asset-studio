@@ -14,17 +14,30 @@ try {
   }
   await direct.close()
   for (const width of [1280,375]) {
-    const page = await browser.newPage({viewport:{width,height:850},permissions:['clipboard-write','clipboard-read']})
+    const page = await browser.newPage({viewport:{width,height:850},colorScheme:'dark',permissions:['clipboard-write','clipboard-read']})
     page.setDefaultTimeout(8000)
     const errors=[]
     page.on('pageerror',error=>errors.push(error.message))
     const ready = () => page.waitForSelector('#download:enabled')
     await page.goto(base+'/')
     await ready()
-    assert.equal(await page.evaluate(()=>document.body.scrollWidth),width)
+    assert(await page.evaluate(()=>document.body.scrollWidth) <= width)
+    await page.locator('astro-island[ssr]').first().waitFor({state:'detached'})
     await page.keyboard.press('Tab')
-    assert(await page.locator('.skip').evaluate(el=>el===document.activeElement))
-    await page.click('#theme')
+    assert(await page.getByRole('link', { name: 'Skip to Content' }).evaluate(el=>el===document.activeElement))
+    if (process.env.SCREENSHOT_DIR) {
+      await page.screenshot({path:process.env.SCREENSHOT_DIR+'/playground-'+width+'.png',fullPage:true})
+    }
+    if (width < 768) {
+      await page.getByRole('button',{name:'Open Sidebar'}).click()
+      await page.getByRole('button',{name:'Toggle Theme'}).click()
+    } else {
+      await page.getByRole('button',{name:'Options'}).click()
+      await page.getByRole('menuitemradio',{name:'Light'}).click()
+      await page.keyboard.press('Escape')
+    }
+    if (width < 768) await page.locator('#nd-sidebar-mobile').getByRole('button',{name:'Close Sidebar'}).click()
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'))
     await page.fill('#title','Sample project')
     await page.selectOption('#format','github')
     await ready()
@@ -63,11 +76,31 @@ try {
     await ready()
     assert.equal(requests.length,3)
     assert.equal(await page.inputValue('#title'),'An override')
-    await page.click('.mast a[href="/docs/"]')
-    await page.waitForLoadState('load')
-    await page.locator('#guide-search').fill('authentication')
-    await page.waitForSelector('#matches a[href*=authentication]')
-    await page.keyboard.press('Enter')
+    if (width < 768) {
+      await page.getByRole('button',{name:'Open Sidebar'}).click()
+      const sidebar = page.locator('#nd-sidebar-mobile')
+      if (!(await sidebar.getByRole('link',{name:'API reference'}).isVisible())) {
+        await sidebar.getByRole('button',{name:'Documentation'}).click()
+      }
+      await sidebar.getByRole('link',{name:'API reference'}).click()
+    } else {
+      const nav = page.locator('#nd-sidebar')
+      if (!(await nav.getByRole('link',{name:'API reference'}).isVisible())) {
+        await nav.getByRole('button',{name:'Documentation'}).click()
+      }
+      await nav.getByRole('link',{name:'API reference'}).click()
+    }
+    await page.waitForURL('**/docs/api/')
+    await page.getByRole('tab',{name:'Manual'}).click()
+    await page.getByRole('tabpanel').getByText(/Field%20notes/).waitFor()
+    assert((await page.request.get(base+'/api/openapi.json')).ok())
+    if (process.env.SCREENSHOT_DIR) {
+      await page.screenshot({path:process.env.SCREENSHOT_DIR+'/reference-'+width+'.png',fullPage:true})
+    }
+    await page.keyboard.press('Control+k')
+    const search = page.getByRole('dialog')
+    await search.locator('input').fill('authentication')
+    await search.getByText('GitHub authentication',{exact:true}).click()
     await page.waitForURL('**/docs/self-hosting/**')
     assert.deepEqual(errors,[])
     console.log('Browser checks passed at',width)

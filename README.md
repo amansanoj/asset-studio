@@ -50,17 +50,15 @@ node scripts/parity.mjs
 
 ## Hosting and maintenance
 
-Legacy **paths** work on og.amansanoj.com. The old repo-og-generator.vercel.app hostname requires continued control of the Vercel deployment. Update embedded links before retiring it.
+Legacy image paths work on og.amansanoj.com. Update embedded URLs to use this hostname.
 
 Cloudflare Workers Static Assets serves the site, guides, sample PNGs, fonts and WASM. The Worker handles metadata and external image URLs. The Cache API stores public metadata and normalized PNGs per data center for five minutes. No database, KV or R2 binding is required.
 
 **Capacity:** Local uncached rendering exceeded the [Free plan](https://developers.cloudflare.com/workers/platform/limits/) CPU budget of 10 ms. Use adequate Workers CPU capacity for the public image API. Local editing does not consume that budget. Review usage and cost before enabling deployment.
 
-1. In Cloudflare Workers & Pages, enable Workers, choose a workers.dev subdomain and copy your account ID. Create a custom token with **Account → Workers Scripts → Edit** for just that account. The workflow does not modify domains or DNS.
-2. In GitHub **Settings → Environments**, create `production`, limit deployment branches to `main` and add environment secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. In **Settings → Secrets and variables → Actions → Variables**, set the repository variable `CLOUDFLARE_DEPLOY` to `true` when ready.
-3. Run **Actions → Verify → Run workflow** on main, or push to main. Deployment depends on verification and checks the latest SHA inside a serialized job. Pull requests only verify. Leave Cloudflare Git integration disconnected.
-4. At the workers.dev address check `/`, `/docs/`, `/api/config`, `/manual?title=Test` and `/amansanoj/brand`. In **Workers & Pages → repo-og-generator → Settings → Domains & Routes → Add → Custom Domain**, enter `og.amansanoj.com`. Confirm the DNS change in the active Cloudflare zone, wait for TLS and repeat the checks. Forks should replace the canonical origin throughout the project.
-5. Public GitHub lookups work without credentials. For higher quotas, add a read-only public metadata token as a **Secret** named `GITHUB_TOKEN` under Worker **Settings → Variables and Secrets**. Deploy the change. Use ignored `.dev.vars` locally. Keep this separate from GitHub Actions credentials.
+Connect this repository in Cloudflare Workers & Pages → Settings → Builds. Set the production branch to `main`, use the root directory, and set the build command to `bun install --frozen-lockfile && bun run build`. Set `NODE_VERSION=24`, `BUN_VERSION=1.4.5` and `SKIP_DEPENDENCY_INSTALL=1`. The build command installs dependencies once from the lockfile. Use `bun run deploy` as the deploy command. Cloudflare builds and deploys directly from GitHub. GitHub Actions verifies the code.
+
+Keep `og.amansanoj.com` assigned to the Worker under Domains & Routes. Public lookups work without credentials. For higher quotas, set the Worker secret `GITHUB_TOKEN` to a token scoped to read public repository metadata. Use ignored `.dev.vars` locally. See the [self-hosting guide](https://og.amansanoj.com/docs/self-hosting/) for checks and limits.
 
 The [renderer](src/render.ts) adapts [the upstream publication source](https://github.com/amansanoj/brand/blob/5d297ccf275963936a8b8fe20b2a531c6a75c94a/docs/src/lib/og.ts). Compare upstream geometry, typography and metadata on brand upgrades. Run `bun run assets` after changing the renderer or guide titles, review the PNGs and commit them. The [repository social image](.github/assets/github-social-preview.png) is ready to upload. Latin fonts are bundled locally. Unsupported graphemes become middle dots.
 

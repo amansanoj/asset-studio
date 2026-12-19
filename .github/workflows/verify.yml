@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: "24"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
@@ -32,35 +32,3 @@ jobs:
           curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000/ -o /dev/null
           node scripts/browser.mjs
           node scripts/parity.mjs
-
-  deploy:
-    needs: publication
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_DEPLOY == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: production
-    concurrency:
-      group: cloudflare-production
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-      - run: bun run build
-      - name: Deploy only the current main commit
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          latest=$(git ls-remote --exit-code origin refs/heads/main)
-          if [[ "${latest%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
-            echo "A newer commit is on main. Skipping this deployment."
-            exit 0
-          fi
-          : "${CLOUDFLARE_ACCOUNT_ID:?Missing account ID}" "${CLOUDFLARE_API_TOKEN:?Missing deployment token}"
-          bun run deploy

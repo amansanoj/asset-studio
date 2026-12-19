@@ -1,0 +1,25 @@
+---
+import type { GetStaticPaths } from 'astro'
+import Layout from '../Layout.astro'
+import { Docs } from '../components/Docs'
+import Playground from '../components/Playground.astro'
+import { source } from '../source'
+
+export const getStaticPaths = (() => source.getPages().map(page => ({
+  params: { slug: page.slugs.join('/') || undefined },
+  props: { page },
+}))) satisfies GetStaticPaths
+
+const { page } = Astro.props
+const { body: Content, toc } = await page.data.load()
+const tree = await source.serializePageTree(source.getPageTree())
+const playground = page.slugs.length === 0
+const githubUrl = 'https://github.com/amansanoj/repo-og-generator/blob/main/content/docs/' + encodeURI(page.path)
+---
+<Layout title={page.data.title} description={page.data.description ?? ''}>
+  <Docs client:load pathname={Astro.url.pathname} tree={tree} title={page.data.title}
+    description={page.data.description} toc={toc} full={playground}
+    markdownUrl={playground ? undefined : '/llms.mdx/' + page.slugs.join('/') + '.md'} githubUrl={playground ? undefined : githubUrl}>
+    {playground ? <Playground /> : <Content />}
+  </Docs>
+</Layout>

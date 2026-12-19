@@ -1,35 +1,28 @@
-# dev
-.yarn/
-!.yarn/releases
+# Dependencies
+node_modules
+
+# Build output and tooling
+dist
+.astro
+.wrangler
+*.tgz
+*.tsbuildinfo
+
+# Coverage and logs
+coverage
+*.lcov
+logs
+*.log
+
+# Local environment
+.env
+.env.production
+.env*.local
+.dev.vars*
+
+# Editors and OS
+.idea
 .vscode/*
 !.vscode/launch.json
 !.vscode/*.code-snippets
-.idea/workspace.xml
-.idea/usage.statistics.xml
-.idea/shelf
-
-# deps
-node_modules/
-
-# env
-.env
-.env.production
-
-# logs
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-# misc
 .DS_Store
-.wrangler
-.env*.local
-
-dist/
-.astro/
-
-.dev.vars*

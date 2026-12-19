@@ -1,0 +1,71 @@
+---
+import { formats, parameters } from '../schema'
+import '../editor.css'
+import { PencilSimpleIcon, GitBranchIcon, ArrowCounterClockwiseIcon, LinkIcon, CodeIcon, MarkdownLogoIcon, DownloadSimpleIcon, FrameCornersIcon, CaretDownIcon, CopyIcon } from '@phosphor-icons/react'
+import { buttonVariants } from 'fumadocs-ui/components/ui/button'
+
+const outline = buttonVariants({ variant: 'outline' })
+const primary = buttonVariants({ variant: 'primary' })
+const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
+
+
+---
+  <div class="studio">
+    <section class="source">
+      <div class="bar">
+        <h2>Content</h2>
+        <button id="refresh" class={ghost} hidden>Refresh</button>
+        <button id="reset" class={ghost}><ArrowCounterClockwiseIcon size={16} aria-hidden="true" />Reset</button>
+      </div>
+      <div class="modes" role="group" aria-label="Content source">
+        <button id="github" aria-pressed="false"><GitBranchIcon size={16} aria-hidden="true" />GitHub</button>
+        <button id="manual" aria-pressed="true"><PencilSimpleIcon size={16} aria-hidden="true" />Manual</button>
+      </div>
+      <label id="lookup" hidden>GitHub repository
+        <input id="repository" type="text" autocomplete="off" autocapitalize="none" placeholder="owner/repo or GitHub URL" spellcheck="false" maxlength="250"/>
+      </label>
+    </section>
+    <section class="fields" aria-label="Image content">
+      <label>Owner<input id="owner" maxlength={parameters.owner.maxLength} autocomplete="off" placeholder="Optional"/></label>
+      <label>Title<input id="title" maxlength={parameters.title.maxLength} autocomplete="off" required placeholder="Repository name"/></label>
+      <label>Description<textarea id="description" rows="3" maxlength={parameters.description.maxLength} placeholder="Optional"></textarea></label>
+      <label>Website<input id="url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength={parameters.url.maxLength} placeholder="example.com"/></label>
+    </section>
+    <section class="output" aria-label="Output settings">
+      <label>Format<select id="format">
+        {Object.entries(formats).map(([key, entry]) => <option value={key}>{entry.label}</option>)}
+      </select></label>
+      <label>Scale<select id="scale">
+        {[1,2,3].map(scale => <option value={scale}>{scale}×</option>)}
+      </select></label>
+    </section>
+    <section class="preview">
+      <div class="bar">
+        <h2>Preview</h2>
+        <label class="compact"><input type="checkbox" id="thumbnail"/> Thumbnail</label>
+      </div>
+      <div class="stage">
+        <img id="publication" alt="" hidden/>
+        <div id="feedback" role="status">Rendering image…</div>
+        <button class={outline} id="retry" hidden>Retry</button>
+      </div>
+      <div class="file" id="file" aria-live="polite"></div>
+      <div class="actions" id="actions">
+        <button class={outline} data-copy="url" disabled><LinkIcon size={16} aria-hidden="true" />Copy URL</button>
+        <button class={outline} data-copy="md" aria-label="Copy Markdown" disabled><MarkdownLogoIcon size={16} aria-hidden="true" />Markdown</button>
+        <button class={outline} data-copy="html" aria-label="Copy HTML" disabled><CodeIcon size={16} aria-hidden="true" />HTML</button>
+        <button class={primary} id="download" disabled><DownloadSimpleIcon size={16} aria-hidden="true" />Download PNG</button>
+      </div>
+      <details id="inspector">
+        <summary><FrameCornersIcon size={16} aria-hidden="true" />Inspect metadata<CaretDownIcon size={16} aria-hidden="true" /></summary>
+        <div id="metrics"></div>
+        <div class="bar"><h3>Embedded JSON</h3><button class={ghost} data-copy="json" disabled><CopyIcon size={16} aria-hidden="true" />Copy JSON</button></div>
+        <pre id="raw" tabindex="0"></pre>
+      </details>
+    </section>
+    <div id="notice" role="status"></div>
+    <noscript>Enable JavaScript to use the playground. See the <a href="/docs/">documentation</a> for direct image URLs.</noscript>
+  </div>
+  <script>
+    import '../editor'
+  </script>

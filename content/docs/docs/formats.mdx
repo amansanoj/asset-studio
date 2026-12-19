@@ -1,0 +1,44 @@
+---
+title: "Publication formats"
+description: "Embed a live banner, set up a link preview or export a file for GitHub."
+icon: Image
+---
+
+## Open Graph
+
+1200 × 630 pixels at scale 1.
+
+Add these tags to the head of your page and use a publicly accessible absolute image URL. Check your deployed page with a social preview debugger after changing its metadata.
+
+![Example og publication image](/example-og.png)
+
+[Open example request](</manual?owner=amansanoj&title=brand&description=Personal%20design%20system&url=brand.amansanoj.com&format=og>)
+
+```html
+<meta property="og:image" content="https://og.amansanoj.com/amansanoj/brand">
+<meta property="og:image:alt" content="Brand design system by Aman Sanoj">
+```
+
+## README banner
+
+1200 × 400 pixels at scale 1.
+
+Place this Markdown near the top of your README. The live image follows changes to the repository after caches refresh. For a permanent snapshot, download the PNG, commit it and use its relative path instead.
+
+![Example banner publication image](/example-banner.png)
+
+[Open example request](</manual?owner=amansanoj&title=brand&description=Personal%20design%20system&url=brand.amansanoj.com&format=banner>)
+
+```text
+![Brand design system by Aman Sanoj](https://og.amansanoj.com/amansanoj/brand?format=banner)
+```
+
+## GitHub social preview
+
+1280 × 640 pixels at scale 1.
+
+Open the image and save the PNG, or download it from the playground. In your repository, open Settings → General → Social preview → Edit → Upload an image. Select the file and confirm the crop. GitHub requires a static upload. A dynamic URL cannot replace the configured preview. Upload again after changing the design or text.
+
+![Example github publication image](/example-github.png)
+
+[Open example request](</manual?owner=amansanoj&title=brand&description=Personal%20design%20system&url=brand.amansanoj.com&format=github>)

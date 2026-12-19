@@ -1,0 +1,53 @@
+---
+title: "Quickstart"
+description: "Turn a public GitHub repository into a share image with a single URL."
+icon: BookOpen
+---
+
+## Generate your first image
+
+<Steps>
+<Step>
+### Choose a public repository
+
+Copy its GitHub URL, including the owner and repository name.
+</Step>
+<Step>
+### Open the image
+
+Replace `github.com` with `og.amansanoj.com` and open the URL to get a PNG.
+</Step>
+</Steps>
+
+[Open example request](</amansanoj/brand>)
+
+[Customize repository content](/docs/usage/)
+
+## Try it in the playground
+
+Paste a GitHub URL or owner/repository into the GitHub input. Choose a format, check the preview at a small size and adjust the title if it wraps awkwardly. Download the PNG for a fixed snapshot or copy the URL for a live image.
+
+<Callout title="Work offline">
+The playground renders in a dedicated browser worker. The first preview loads Satori layout, Resvg WebAssembly and local fonts. Once the first image appears, keep the tab open to edit, inspect and download manual images offline. A reload, a new repository or recovery after a worker failure can require a connection.
+</Callout>
+
+Selecting a repository requests only public metadata. Edits reuse that selection. Refresh asks the metadata endpoint again and can return its cached result. Manual inputs stay in the tab and its URL fragment. Anyone with that fragment can read them. Opening or embedding a copied image URL sends its parameters to the image service.
+
+This example uses manual text so you can reproduce it without a GitHub account or an API request to GitHub.
+
+![Example og publication image](/example-og.png)
+
+[Open example request](</manual?owner=amansanoj&title=brand&description=Personal%20design%20system&url=brand.amansanoj.com>)
+
+<Cards>
+<Card title="Open the playground" href="/" />
+<Card title="API reference" href="/docs/api/" />
+</Cards>
+
+## Choose where to publish
+
+Use Open Graph for a page shared on social networks, a banner for the top of a README and a GitHub social preview for the image GitHub shows when people share your repository.
+
+Include a short text alternative with the project name and purpose. Keep essential instructions in ordinary text so people using screen readers or blocking images can still access them.
+
+[Get embed code for each format](/docs/formats/)

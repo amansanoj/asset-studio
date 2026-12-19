@@ -279,7 +279,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('.studio [data
   }
 }
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#main') remember()
+  if (location.hash === '#nd-page') remember()
   else restore()
 })
 restore()

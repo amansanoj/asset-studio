@@ -1,12 +1,11 @@
 ---
 import Layout from '../Layout.astro'
+import { Docs } from '../components/Docs'
+import { source } from '../source'
+const tree = await source.serializePageTree(source.getPageTree())
 ---
-<Layout title="Page not found" description="Find the repository image playground and API documentation.">
-  <main id="main">
-    <small>404</small>
-    <h1>Page not found</h1>
-    <p>Check the path or <a href="/docs/api/">review the image URL format</a>.</p>
-    <a href="/">Back to the playground</a>
-  </main>
+<Layout title="Page not found" description="Find the playground and API documentation.">
+  <Docs client:load pathname="/404" tree={tree} title="Page not found" full>
+    <a class="text-fd-primary underline" href="/">Open the playground</a>
+  </Docs>
 </Layout>
-<style>main{max-width:48rem;margin:15vh auto;padding:2rem}a{color:var(--primary)}h1{font:600 3rem var(--font-display)}</style>

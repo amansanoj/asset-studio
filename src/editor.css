@@ -4,16 +4,16 @@
   width:100%;
   max-width:1320px;
   margin:0 auto;
-  padding:clamp(24px,3vw,40px) 32px;
+  padding:16px 0;
   display:grid;
-  grid-template-columns:minmax(300px, 29%) minmax(0,1fr);
+  grid-template-columns:minmax(220px, 30%) minmax(0,1fr);
   grid-template-areas:'source preview' 'fields preview' 'output preview' '. preview';
   grid-template-rows:auto auto auto 1fr;
-  gap:20px clamp(36px,5.5vw,88px);
+  gap:16px clamp(20px,3vw,40px);
   font:500 14px/1.4 var(--font-body);
 }
 .studio [hidden] { display:none }
-.studio-sr { width:1px;height:1px;overflow:hidden;clip-path:inset(50%);position:absolute }
+
 .studio .source { grid-area:source }
 .studio .fields { grid-area:fields;display:grid;gap:18px }
 .studio .output { grid-area:output;display:grid;grid-template-columns:minmax(0,1fr) 86px;gap:14px;border-top:1px solid var(--line);padding-top:20px }
@@ -21,9 +21,9 @@
 .studio .bar { display:flex;align-items:center;justify-content:space-between;min-height:36px;margin-bottom:20px }
 .studio h2,.studio h3 { margin:0;font:600 24px/1.2 var(--font-display);letter-spacing:-.035em }
 .studio h3 { font-size:18px }
-.studio svg { width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;flex:none }
+.studio svg { width:18px;height:18px;flex:none }
 .studio label { display:grid;gap:7px;min-width:0 }
-.studio :where(input:not([type=checkbox]),select,textarea,button) {
+.studio :where(input:not([type=checkbox]),select,textarea) {
   width:100%;min-width:0;background:var(--background);color:var(--text);border:1px solid var(--edge);border-radius:var(--radius);
   padding:10px 12px;min-height:44px;font-weight:400;
 }
@@ -31,19 +31,18 @@
 .studio textarea { resize:vertical;line-height:1.55 }
 .studio select,.studio summary,.studio button,.studio .compact { cursor:pointer }
 .studio button,.studio .compact,.studio summary,.studio .file { display:flex;align-items:center;justify-content:center;gap:8px }
-.studio button { font-weight:500;width:auto;white-space:nowrap }
+.studio button { font-weight:500;width:auto;white-space:nowrap;min-height:40px }
 .studio button:disabled { cursor:default;opacity:.6 }
-.studio button:enabled:hover { background:var(--muted);color:var(--primary) }
 .studio :focus-visible { outline:2px solid var(--primary);outline-offset:3px }
-.studio button.subtle,.studio .compact { color:var(--muted-foreground);font-size:13px;background:none;border:0;padding:4px;min-height:34px }
+.studio .compact { color:var(--muted-foreground);font-size:13px;background:none;border:0;padding:4px;min-height:34px }
 .studio .compact input { width:16px;height:16px;accent-color:var(--primary);cursor:pointer;margin:0 }
 .studio .modes { display:grid;grid-template-columns:1fr 1fr;background:var(--muted);border-radius:var(--radius);padding:4px }
-.studio .modes button { color:var(--muted-foreground);background:none;border-color:transparent;min-height:38px;padding:6px;border-radius:5px }
+.studio .modes button { border:1px solid transparent;color:var(--muted-foreground);background:none;border-color:transparent;min-height:38px;padding:6px;border-radius:5px }
 .studio .modes button[aria-pressed=true] { color:var(--primary);background:var(--background);border-color:var(--edge) }
-.studio #lookup { margin-top:20px }
+.studio #lookup { margin-top:16px }
 .studio .stage {
   aspect-ratio:1.72;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
-  background:radial-gradient(var(--line) .8px, transparent 1px) center / 14px 14px var(--muted);
+  background:var(--color-fd-muted);
   padding:4.6%;border-radius:var(--radius);border:1px solid var(--line);position:relative;
 }
 .studio .stage img { display:block;width:100%;outline:1px solid var(--line) }
@@ -53,8 +52,7 @@
 .studio #feedback.error { color:var(--destructive) }
 .studio .file { justify-content:flex-start;color:var(--muted-foreground);font:12px/1.5 var(--font-mono);min-height:48px }
 .studio .actions { display:flex;gap:8px;flex-wrap:wrap }
-.studio #download { margin-left:auto;background:var(--primary);color:var(--primary-foreground);border-color:transparent;padding-inline:18px }
-.studio #download:enabled:hover { background:color-mix(in srgb, var(--primary) 85%, var(--foreground)) }
+.studio #download { margin-left:auto }
 .studio details { margin-top:24px;border-block:1px solid var(--line) }
 .studio summary { list-style:none;justify-content:flex-start;min-height:56px }
 .studio summary::-webkit-details-marker { display:none }
@@ -71,8 +69,8 @@
   .studio .actions { display:grid;grid-template-columns:1fr 1fr }
   .studio #download { margin:0 }
 }
-@media (max-width:820px) {
-  .studio { grid-template-columns:minmax(0,1fr);padding:16px;gap:16px }
+@media (max-width:1024px) {
+  .studio { grid-template-columns:minmax(0,1fr);padding:8px 0;gap:16px }
   .studio .bar { margin-bottom:8px }
   .studio .output { padding:0;border:0 }
   .studio .preview { display:contents }
