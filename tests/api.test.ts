@@ -245,8 +245,39 @@ test('ETag conditional revalidation, stale fallback, and rate-limit circuit brea
   // Uncached repo while rate-limited skips outbound request completely.
   const blocked = await limited(request('/api/meta/other/repo'))
   expect(blocked.status).toBe(429)
-  expect((await blocked.json()).code).toBe('rate_limited')
+  const blockedJson = await blocked.json()
+  expect(blockedJson.code).toBe('rate_limited')
+  expect(blockedJson.auth).toBe('unauthenticated')
+  expect(blocked.headers.get('x-og-auth')).toBe('unauthenticated')
   expect(limitedCalls).toBe(1)
+
+  // Authenticated handler sharing the same cache is NOT blocked by the
+  // unauthenticated rate-limit circuit breaker and reports safe quota headers.
+  let authCalls = 0
+  const authenticated = createHandler(async (_url, init) => {
+    authCalls++
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer mock_pat')
+    return Response.json({
+      name: 'repo',
+      owner: { login: 'other' },
+      private: false,
+      visibility: 'public',
+      description: 'Public',
+      homepage: '',
+    }, {
+      headers: {
+        'x-ratelimit-limit': '5000',
+        'x-ratelimit-remaining': '4999',
+        'x-ratelimit-reset': '1800000000',
+      },
+    })
+  }, echo, 'mock_pat', cache)
+  const authRes = await authenticated(request('/api/meta/other/repo'))
+  expect(authRes.status).toBe(200)
+  expect(authCalls).toBe(1)
+  expect(authRes.headers.get('x-og-auth')).toBe('authenticated')
+  expect(authRes.headers.get('x-og-ratelimit-limit')).toBe('5000')
+  expect(authRes.headers.get('x-og-ratelimit-remaining')).toBe('4999')
 
   // Transient 503 retries once and recovers.
   let retryCalls = 0

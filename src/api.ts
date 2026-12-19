@@ -7,6 +7,12 @@ type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 type Renderer = (input: Image) => Promise<Uint8Array>
 
 type CacheStatus = 'fresh' | 'hit' | 'stale' | 'revalidated'
+type AuthMode = 'authenticated' | 'unauthenticated'
+type RateLimitSnapshot = {
+  limit?: string
+  remaining?: string
+  reset?: string
+}
 type ErrorCode =
   | 'invalid_input'
   | 'not_found'
@@ -73,7 +79,25 @@ const staleTtl = 3600 // 1 hour stale-while-revalidate & fallback window
 const discoveryTtl = 300
 const discoveryStaleTtl = 1800
 
-function headers(seconds = ttl, cacheStatus?: CacheStatus, staleReason?: string) {
+function readRateLimitSnapshot(response: Response): RateLimitSnapshot | undefined {
+  const limit = response.headers.get('x-ratelimit-limit') ?? undefined
+  const remaining = response.headers.get('x-ratelimit-remaining') ?? undefined
+  const reset = response.headers.get('x-ratelimit-reset') ?? undefined
+  if (!limit && !remaining && !reset) return undefined
+  return {
+    ...(limit && /^\d+$/.test(limit) && { limit }),
+    ...(remaining && /^\d+$/.test(remaining) && { remaining }),
+    ...(reset && /^\d+$/.test(reset) && { reset }),
+  }
+}
+
+function headers(
+  seconds = ttl,
+  cacheStatus?: CacheStatus,
+  staleReason?: string,
+  authMode?: AuthMode,
+  quota?: RateLimitSnapshot,
+) {
   return {
     'Cache-Control': seconds >= 3600
       ? `public, max-age=${seconds}`
@@ -82,6 +106,10 @@ function headers(seconds = ttl, cacheStatus?: CacheStatus, staleReason?: string)
     'X-Content-Type-Options': 'nosniff',
     ...(cacheStatus && { 'X-OG-Cache': cacheStatus }),
     ...(staleReason && { 'X-OG-Stale-Reason': staleReason }),
+    ...(authMode && { 'X-OG-Auth': authMode }),
+    ...(quota?.limit && { 'X-OG-RateLimit-Limit': quota.limit }),
+    ...(quota?.remaining && { 'X-OG-RateLimit-Remaining': quota.remaining }),
+    ...(quota?.reset && { 'X-OG-RateLimit-Reset': quota.reset }),
   }
 }
 
@@ -160,16 +188,20 @@ function singleFlight<T>(limit: number) {
 
 export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: string, cache?: Cache) {
   const token = rawToken?.trim() || undefined
+  const authMode: AuthMode = token ? 'authenticated' : 'unauthenticated'
 
-  // Track rate-limit windows per GitHub bucket so we stop sending doomed requests.
+  // Track rate-limit windows per auth mode and GitHub bucket so unauthenticated
+  // rate limits cached in a PoP never block authenticated requests.
   const rateLimitUntil: Record<RateBucket, number> = { core: 0, search: 0 }
   const rateLimitResetAt: Record<RateBucket, string | undefined> = { core: undefined, search: undefined }
+  const lastQuota: Record<RateBucket, RateLimitSnapshot | undefined> = { core: undefined, search: undefined }
+  const rateLimitCacheKey = (bucket: RateBucket) => `ratelimit:${authMode}:${bucket}`
 
   async function checkRateLimit(bucket: RateBucket) {
     let until = rateLimitUntil[bucket]
     let resetAt = rateLimitResetAt[bucket]
     if (Date.now() >= until && cache) {
-      const shared = await cacheGet<{ until: number; resetAt?: string }>('ratelimit:' + bucket, (r) => r.json())
+      const shared = await cacheGet<{ until: number; resetAt?: string }>(rateLimitCacheKey(bucket), (r) => r.json())
       if (shared && shared.until > Date.now()) {
         until = rateLimitUntil[bucket] = shared.until
         resetAt = rateLimitResetAt[bucket] = shared.resetAt
@@ -194,7 +226,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
       rateLimitResetAt[bucket] = resetAt ?? new Date(until).toISOString()
     }
     await cachePut(
-      'ratelimit:' + bucket,
+      rateLimitCacheKey(bucket),
       Response.json({ until: rateLimitUntil[bucket], resetAt: rateLimitResetAt[bucket] }),
       seconds,
     )
@@ -238,6 +270,8 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
             ...(etag && { 'If-None-Match': etag }),
           },
         })
+        const snapshot = readRateLimitSnapshot(response)
+        if (snapshot) lastQuota[bucket] = snapshot
         if (isRateLimited(response)) {
           await response.body?.cancel()
           const { seconds, resetAt } = parseRetryAfter(response)
@@ -564,11 +598,16 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
     }
     if (first === 'api' && second === 'repos' && path.length === 2) {
       const result = await discover(searchParams)
-      return Response.json(result.value, { headers: headers(discoveryTtl, result.status, result.staleReason) })
+      const bucket: RateBucket = result.value.mode === 'owner' ? 'core' : 'search'
+      return Response.json(result.value, {
+        headers: headers(discoveryTtl, result.status, result.staleReason, authMode, lastQuota[bucket]),
+      })
     }
     if (first === 'api' && second === 'meta' && path.length === 4) {
       const result = await metadata(path[2]!, path[3]!)
-      return Response.json(result.value, { headers: headers(ttl, result.status, result.staleReason) })
+      return Response.json(result.value, {
+        headers: headers(ttl, result.status, result.staleReason, authMode, lastQuota.core),
+      })
     }
     if (first === 'manual' && path.length === 1) {
       let options
@@ -621,6 +660,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
         {
           error: failure.message,
           code: failure.code,
+          ...(failure.code === 'rate_limited' && { auth: authMode }),
           ...(failure.retry && { retryAfter: failure.retry }),
           ...(failure.resetAt && { resetAt: failure.resetAt }),
         },
@@ -629,6 +669,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
           headers: {
             'Cache-Control': 'no-store',
             'X-Content-Type-Options': 'nosniff',
+            ...(failure.code === 'rate_limited' && { 'X-OG-Auth': authMode }),
             ...(failure.status === 405 && { Allow: 'GET, HEAD' }),
             ...(failure.retry && { 'Retry-After': String(failure.retry) }),
           },
