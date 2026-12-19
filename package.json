@@ -7,9 +7,9 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "NODE_USE_ENV_PROXY=1 astro dev",
-    "build": "astro build && node scripts/verify-dist.mjs",
-    "check": "astro check",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 NODE_USE_ENV_PROXY=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && node scripts/verify-dist.mjs",
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "assets": "bun scripts/assets.ts"
   },
   "dependencies": {
