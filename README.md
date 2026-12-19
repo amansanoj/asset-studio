@@ -1,91 +1,54 @@
-![OG Image](https://repo-og-generator.vercel.app/repo-og-generator?description=A%20serverless%20API%20designed%20to%20generate%20beautiful%2C%20dynamic%20social%20share%20Open%20Graph%20images%20instantly%20for%20GitHub%20repositories&url=repo-og-generator.vercel.app&scale=2)
+# ![Repo OG Generator](https://raw.githubusercontent.com/amansanoj/repo-og-generator/main/.github/assets/banner.png)
 
-## Index
+Generate Open Graph images, README banners and GitHub social previews from a public repository or your own text. The [Aman Sanoj design system](https://brand.amansanoj.com/) supplies the colors, monogram and publication geometry.
 
-- [Features](#features)
-- [Project Structure](#project-structure)
-- [Local Development](#local-development)
-- [Deployment](#deployment)
-- [Credits & License](#credits--license)
+[Playground](https://repo-og-generator.vercel.app/) · [Documentation](https://repo-og-generator.vercel.app/docs/) · [API reference](https://repo-og-generator.vercel.app/docs/api/)
 
-## Features
+## Quickstart
 
-- Generates 1200x630 resolution PNG share images on the fly via serverless execution
-- Supports dynamic query parameters including description, output scale, and URL
-- Provides customizable color variants like primary and accent design templates
-- Ships with an integrated homepage UI to directly preview and copy generated URLs
-- Bundles fonts natively during the build phase to ensure perfect layout rendering
+Replace `github.com` in a public repository URL with `repo-og-generator.vercel.app`. For example, embed this live banner in a README.
 
-## Project Structure
-
-```text
-.
-├── .gitignore
-├── LICENSE
-├── README.md
-├── api
-│   ├── index.ts
-│   └── lib
-│       ├── assets.ts
-│       ├── config.ts
-│       ├── query.ts
-│       └── render-og.ts
-├── bun.lock
-├── package.json
-├── public
-│   ├── index.html
-│   ├── favicon.svg
-│   ├── Geist-Regular.ttf
-│   ├── InstrumentSans-Medium.ttf
-│   ├── accent-link.svg
-│   ├── accent.svg
-│   ├── og-home.png
-│   ├── primary-link.svg
-│   └── primary.svg
-├── tsconfig.json
-└── vercel.json
+```md
+![Brand design system](https://repo-og-generator.vercel.app/amansanoj/brand?format=banner)
 ```
 
-`api/index.ts` is now a thin router. Most customization lives in `api/lib/config.ts`.
+| Format | Pixels at 1× | Example |
+| --- | --- | --- |
+| Open Graph | 1200 × 630 | [Repository](https://repo-og-generator.vercel.app/amansanoj/brand) |
+| README | 1200 × 400 | [Custom title](https://repo-og-generator.vercel.app/amansanoj/brand?format=banner&title=Design%20system) |
+| GitHub social preview | 1280 × 640 | [Downloadable PNG](https://repo-og-generator.vercel.app/amansanoj/brand?format=github) |
 
-## Fork Customization (Quick Path)
+Download the GitHub PNG and upload it in **Repository Settings → General → Social preview**. GitHub stores a static image. Upload a new one when the content changes.
 
-For most forks, edit only `api/lib/config.ts`:
+Use [manual mode](https://repo-og-generator.vercel.app/manual?title=Pathwise&description=Board%20game) without a GitHub lookup. Explicit `title`, `owner`, `description` and `url` override repository values. Empty optional fields hide that text. The website is a label and is never fetched. Set `scale` between 0.1 and 3. Legacy single-segment links and `reponame` still work. Both retired variant values use the current design.
 
-- `appConfig.files.fonts`: switch to your own font filenames
-- `appConfig.files.variants`: map your variant names to SVG files; the homepage radios are generated from this list automatically
-- The homepage variant radios are hydrated from `api/config.ts`, so updating the variants list there updates the UI too
-- `appConfig.og.textColor`: set global text color
-- `appConfig.og.layout`: adjust x/y/width/line-height positions
-- `appConfig.og.minScale` / `maxScale`: change allowed scale range
-- Color values come from `@amansanoj/brand` through `api/lib/brand.ts` and `/api/brand-css`; swap that package if you want a different palette
+## Development
 
-Then replace visual assets in `public/`:
-
-- `public/primary.svg`, `public/primary-link.svg`
-- `public/accent.svg`, `public/accent-link.svg`
-- `public/index.html` (homepage content/styles)
-- `public/favicon.svg`
-
-## Local Development
-
-To customize the generator or run your own instance locally, ensure you have Bun installed and use the Vercel CLI to boot the serverless environment:
+Use Node.js 24 and Bun 1.4.5. The Astro development server listens on port 3000 and runs the same handler as the Vercel function.
 
 ```sh
-bun install
-bunx vercel dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-## Deployment
-
-Deployment is streamlined via Vercel. After modifying the core functionality, font assets, or SVG backgrounds, you can push the serverless function directly to production:
+In another terminal run the following checks. The browser test uses a local server. Set `CHROMIUM_PATH` to use an existing Chromium installation instead of installing Playwright’s binary.
 
 ```sh
-bunx vercel --prod
+bun run check
+bun test
+bun run build
+bun run playwright install chromium
+node scripts/browser.mjs
 ```
 
-The application will instantly become available. When hosting your own fork, you can replace the deployed URL to consume the updated design logic.
+## Hosting and maintenance
 
-## Credits & License
+Import the root on Vercel with the Other preset and Node 24. Keep the install, output and function settings in [vercel.json](vercel.json). The static distribution alone cannot serve dynamic images. Public GitHub calls need no token. For higher quotas, set a sensitive server-only `GITHUB_TOKEN` with read-only public metadata access and redeploy. Configure request limits at the hosting edge.
 
-Constructed using Satori and Hono. This codebase is open-source. Please check the included LICENSE file for redistribution rights and terms.
+Verify `/docs/`, `/api/config`, `/manual?title=Test` and `/amansanoj/brand` at the assigned deployment URL. Add `og.amansanoj.com` under Project Settings → Domains, then set the exact CNAME target Vercel shows for `og` at the DNS provider. Wait for TLS and repeat the checks. Keep the Vercel alias active. Forks should set their own origin in Astro config, robots, the distribution checks and asset script.
+
+The [renderer](src/render.ts) adapts [the upstream publication source](https://github.com/amansanoj/brand/blob/5d297ccf275963936a8b8fe20b2a531c6a75c94a/docs/src/lib/og.ts). Compare upstream geometry, typography and metadata on brand upgrades. Run `bun run assets` after changing the renderer or guide titles, review the PNGs and commit them. The [repository social image](.github/assets/github-social-preview.png) is ready to upload. Latin fonts are bundled locally. Unsupported graphemes become middle dots.
+
+## License
+
+[MIT](LICENSE) · Aman Sanoj
