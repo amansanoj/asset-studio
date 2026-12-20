@@ -846,7 +846,7 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
   // tEXt is Latin-1. JSON Unicode escapes preserve every code unit for readers
   // irrespective of their default text encoding.
   return embedConstructionMetadata(rawPng, {
-    Software: "OG Studio",
+    Software: "Asset Studio",
     Description: JSON.stringify(constructionSpec).replace(
       /[^ -~]/g,
       (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
@@ -1085,7 +1085,7 @@ export async function renderAppIcon(
   }
   const rawPng = rasterizeIconSvg(svg, input.size);
   const bytes = embedConstructionMetadata(rawPng, {
-    Software: "OG Studio",
+    Software: "Asset Studio",
     Description: encodeMetadataDescription(spec),
   }) as Uint8Array<ArrayBuffer>;
   return { bytes, contentType: "image/png", spec, svg };
@@ -1105,7 +1105,7 @@ export async function renderAppIconBundle(title: string): Promise<{ zip: Uint8Ar
       entries.push({
         name: `${slug}-${theme}-${size}.png`,
         data: embedConstructionMetadata(rawPng, {
-          Software: "OG Studio",
+          Software: "Asset Studio",
           Description: encodeMetadataDescription(spec),
         }),
       });
@@ -1115,7 +1115,7 @@ export async function renderAppIconBundle(title: string): Promise<{ zip: Uint8Ar
     entries.push({
       name: `${slug}-${theme}-maskable-512.png`,
       data: embedConstructionMetadata(rawMaskPng, {
-        Software: "OG Studio",
+        Software: "Asset Studio",
         Description: encodeMetadataDescription(maskable.spec),
       }),
     });

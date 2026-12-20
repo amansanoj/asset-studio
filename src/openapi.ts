@@ -40,8 +40,15 @@ const metadata = {
 const errors = Object.fromEntries([400, 404, 405, 414, 429, 500, 502, 503, 504].map(code => [code, problem]))
 export const openapi = {
   openapi: '3.1.0',
-  info: { title: 'OG Studio', version: 'current' },
-  servers: [{ url: 'https://og.amansanoj.com' }],
+  info: {
+    title: 'Asset Studio',
+    description: 'Generate publication images and application icons using the Aman Sanoj design system.',
+    version: 'current',
+  },
+  servers: [
+    { url: 'https://studio.amansanoj.com', description: 'Production origin' },
+    { url: 'https://og.amansanoj.com', description: 'Compatibility alias' },
+  ],
   paths: {
     '/{owner}/{repo}': { get: { summary: 'Render a repository publication image or application icon', parameters: [...identifier, ...imageParameters], responses: { 200: image, ...errors } } },
     '/manual': { get: {

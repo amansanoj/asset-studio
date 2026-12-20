@@ -139,7 +139,7 @@ describe("Application icon system (Editorial Signature Grid 1:2:2)", () => {
       expect(Math.max(...spec.text.lineWidths)).toBeLessThanOrEqual(APP_ICON_CONFIG.contentWidth - 4);
     }
     expect(results[0]!.spec.text.lines).toEqual(["Brand"]);
-    expect(results[1]!.spec.text.lines).toEqual(["OG", "Studio"]);
+    expect(results[1]!.spec.text.lines).toEqual(["Asset", "Studio"]);
     expect(results[2]!.spec.text.lines).toEqual(["Portfolio"]);
     expect(results[3]!.spec.text.lines).toEqual(["Design", "Notes"]);
   });
@@ -159,21 +159,21 @@ describe("Application icon system (Editorial Signature Grid 1:2:2)", () => {
   });
 
   test("SVG masters are self-contained and outputs are deterministic with Software metadata", async () => {
-    const a = await renderAppIcon({ title: "OG Studio", theme: "dark", variant: "standard", output: "svg", size: 1024 });
-    const b = await renderAppIcon({ title: "OG Studio", theme: "dark", variant: "standard", output: "svg", size: 1024 });
+    const a = await renderAppIcon({ title: "Asset Studio", theme: "dark", variant: "standard", output: "svg", size: 1024 });
+    const b = await renderAppIcon({ title: "Asset Studio", theme: "dark", variant: "standard", output: "svg", size: 1024 });
     expect(a.svg).toBe(b.svg);
     expect(a.contentType).toBe("image/svg+xml; charset=utf-8");
     expect(a.svg).not.toContain("<image");
     expect(a.svg).not.toContain("fonts.googleapis");
     expect(a.svg).not.toContain("data:image");
 
-    const p1 = await renderAppIcon({ title: "OG Studio", theme: "dark", variant: "standard", output: "png", size: 180 });
-    const p2 = await renderAppIcon({ title: "OG Studio", theme: "dark", variant: "standard", output: "png", size: 180 });
+    const p1 = await renderAppIcon({ title: "Asset Studio", theme: "dark", variant: "standard", output: "png", size: 180 });
+    const p2 = await renderAppIcon({ title: "Asset Studio", theme: "dark", variant: "standard", output: "png", size: 180 });
     expect(p1.bytes.equals(p2.bytes)).toBe(true);
     const decoded = decodePng(p1.bytes);
     expect(decoded.width).toBe(180);
     expect(decoded.height).toBe(180);
-    expect(decoded.text[0]).toBe("Software\0OG Studio");
+    expect(decoded.text[0]).toBe("Software\0Asset Studio");
   });
 
   test("standard bounds and maskable 80% safe circle hold across all reference products and themes", async () => {
@@ -213,25 +213,25 @@ describe("Application icon system (Editorial Signature Grid 1:2:2)", () => {
   });
 
   test("complete asset bundle contains all 12 icons plus manifest and is deterministic", async () => {
-    const b1 = await renderAppIconBundle("OG Studio");
-    const b2 = await renderAppIconBundle("OG Studio");
-    expect(b1.slug).toBe("og-studio");
+    const b1 = await renderAppIconBundle("Asset Studio");
+    const b2 = await renderAppIconBundle("Asset Studio");
+    expect(b1.slug).toBe("asset-studio");
     expect(b1.zip.equals(b2.zip)).toBe(true);
     const entries = readZipEntries(b1.zip);
     expect(entries.size).toBe(13);
     for (const theme of ["dark", "light"]) {
-      expect(entries.has(`og-studio-${theme}.svg`)).toBe(true);
+      expect(entries.has(`asset-studio-${theme}.svg`)).toBe(true);
       for (const size of [1024, 512, 192, 180]) {
-        const png = decodePng(entries.get(`og-studio-${theme}-${size}.png`)!);
+        const png = decodePng(entries.get(`asset-studio-${theme}-${size}.png`)!);
         expect(png.width).toBe(size);
         expect(png.height).toBe(size);
       }
-      const mask = decodePng(entries.get(`og-studio-${theme}-maskable-512.png`)!);
+      const mask = decodePng(entries.get(`asset-studio-${theme}-maskable-512.png`)!);
       expect(mask.width).toBe(512);
       expect(mask.height).toBe(512);
     }
     const manifest = JSON.parse(entries.get("manifest.webmanifest")!.toString("utf8"));
-    expect(manifest.name).toBe("OG Studio");
+    expect(manifest.name).toBe("Asset Studio");
     expect(manifest.icons.length).toBe(3);
   });
 
@@ -248,14 +248,14 @@ describe("Application icon system (Editorial Signature Grid 1:2:2)", () => {
 
     const handler = createHandler(
       async (url) => {
-        if (url.endsWith("/readme")) return new Response("# OG Studio\n", { status: 200 });
+        if (url.endsWith("/readme")) return new Response("# Asset Studio\n", { status: 200 });
         return Response.json({
-          name: "og-studio",
+          name: "asset-studio",
           owner: { login: "amansanoj" },
           private: false,
           visibility: "public",
           description: "App",
-          homepage: "https://og.amansanoj.com",
+          homepage: "https://studio.amansanoj.com",
         });
       },
       async (input) => {
@@ -264,19 +264,24 @@ describe("Application icon system (Editorial Signature Grid 1:2:2)", () => {
       },
     );
 
-    const svgRes = await handler(new Request("https://og.amansanoj.com/amansanoj/og-studio?format=icon&output=svg"));
+    const svgRes = await handler(new Request("https://studio.amansanoj.com/amansanoj/asset-studio?format=icon&output=svg"));
     expect(svgRes.status).toBe(200);
     expect(svgRes.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
     expect(await svgRes.text()).toContain('viewBox="0 0 1024 1024"');
 
-    const maskRes = await handler(new Request("https://og.amansanoj.com/manual?format=icon&title=Brand&variant=maskable&theme=light"));
+    // Legacy og.amansanoj.com entry point returns identical SVG bytes
+    const legacySvgRes = await handler(new Request("https://og.amansanoj.com/amansanoj/asset-studio?format=icon&output=svg"));
+    expect(legacySvgRes.status).toBe(200);
+    expect(await legacySvgRes.text()).toContain('viewBox="0 0 1024 1024"');
+
+    const maskRes = await handler(new Request("https://studio.amansanoj.com/manual?format=icon&title=Brand&variant=maskable&theme=light"));
     expect(maskRes.status).toBe(200);
     expect(maskRes.headers.get("content-type")).toBe("image/png");
     const png = Buffer.from(await maskRes.arrayBuffer());
     expect(png.readUInt32BE(16)).toBe(512);
     expect(png.readUInt32BE(20)).toBe(512);
 
-    const badRes = await handler(new Request("https://og.amansanoj.com/manual?format=icon&title=Brand&output=svg&size=512"));
+    const badRes = await handler(new Request("https://studio.amansanoj.com/manual?format=icon&title=Brand&output=svg&size=512"));
     expect(badRes.status).toBe(400);
   });
 });

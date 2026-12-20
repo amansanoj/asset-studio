@@ -8,7 +8,7 @@ icon: Sliders
 
 In the [playground](/playground/), choose **GitHub**. Type `amansanoj/` to list an account’s public repositories, enter at least two characters to search, or paste a repository URL.
 
-The description and website come from GitHub. The image displays the website without its protocol and never fetches it. Application icons use only the resolved title; description and website remain stored when switching formats. To choose the title, OG Studio checks these sources in order.
+The description and website come from GitHub. The image displays the website without its protocol and never fetches it. Application icons use only the resolved title; description and website remain stored when switching formats. To choose the title, Asset Studio checks these sources in order.
 
 1. Your explicit `title` override.
 2. The first meaningful README heading, including image alt text.
@@ -21,11 +21,11 @@ Choose **Refresh** to request metadata again. The response may still come from c
 Both plain headings and banner image headings work:
 
 ```markdown
-# OG Studio
+# Asset Studio
 ```
 
 ```markdown
-# ![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)
+# ![Asset Studio](https://studio.amansanoj.com/amansanoj/asset-studio?format=banner)
 ```
 
 Setext headings underlined with `===`, HTML `<h1>` headings and `<img alt="...">` attributes are also supported. Headings inside fenced code blocks, indented code blocks, YAML frontmatter, or HTML comments are ignored.
@@ -47,7 +47,7 @@ Use manual mode for unpublished projects or when you want consistent text betwee
 Use `URLSearchParams` to keep plus signs and ampersands inside a value. An unescaped ampersand starts a new parameter.
 
 ```js
-const image = new URL('/manual', 'https://og.amansanoj.com')
+const image = new URL('/manual', 'https://studio.amansanoj.com')
 image.searchParams.set('title', 'C++ & Rust')
 image.searchParams.set('format', 'banner')
 console.log(image.href)
@@ -55,7 +55,7 @@ console.log(image.href)
 
 ## Text fitting and truncation
 
-OG Studio adjusts line breaks and type size before shortening long descriptions with an ellipsis. If any field is truncated, the playground displays a notice before export and records `truncated: true` in the embedded PNG metadata.
+Asset Studio adjusts line breaks and type size before shortening long descriptions with an ellipsis. If any field is truncated, the playground displays a notice before export and records `truncated: true` in the embedded PNG metadata.
 
 ## Resume a draft
 

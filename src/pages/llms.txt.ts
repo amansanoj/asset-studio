@@ -7,7 +7,7 @@ export const prerender = true;
 export const GET: APIRoute = () => {
   const pages = getOrderedPages();
   const lines: string[] = [
-    "# OG Studio",
+    "# Asset Studio",
     "",
     `> ${SITE_DESCRIPTION}`,
     "",

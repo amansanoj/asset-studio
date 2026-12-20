@@ -17,11 +17,11 @@ export function Publications({ overview = false }: { overview?: boolean }) {
     <div className={overview ? 'cover' : 'comparison'}>
       {(overview ? ['banner'] as const : keys).map(key => {
         const { label, width, height } = formats[key]
-        return <a key={key} href={'/amansanoj/og-studio?format=' + key}>
+        return <a key={key} href={'/amansanoj/asset-studio?format=' + key}>
           <span className="print">
             <img src={'/specimen-' + key + '.png'} width={width} height={height}
               style={{ width: overview ? '100%' : width / widest * 100 + '%' }}
-              alt={'Open live ' + label + ' for OG Studio'} />
+              alt={'Open live ' + label + ' for Asset Studio'} />
           </span>
           <span>{label} <ArrowUpRightIcon aria-hidden /></span>
           <small>{width} × {height} · {ratio(width, height)}</small>
@@ -38,9 +38,9 @@ export function Publications({ overview = false }: { overview?: boolean }) {
 }
 
 export function ImageActions({ format }: { format: PublicationFormat }) {
-  const url = '/amansanoj/og-studio?format=' + format
+  const url = '/amansanoj/asset-studio?format=' + format
   return <div className="publication-links not-prose">
-    <a className={buttonVariants({ variant: 'outline' })} href={url} download={'og-studio-' + format + '.png'}>
+    <a className={buttonVariants({ variant: 'outline' })} href={url} download={'asset-studio-' + format + '.png'}>
       <DownloadSimpleIcon aria-hidden /> Download PNG
     </a>
     <a href={url}>Open live image <ArrowUpRightIcon aria-hidden /></a>

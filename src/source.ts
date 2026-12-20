@@ -51,7 +51,19 @@ function renderImageParametersMarkdown(): string {
       : name === 'scale'
         ? 'number (`0.1` to `3`)'
         : 'string'
-    const fallback = name === 'format' ? '`og`' : name === 'scale' ? '`1`' : '—'
+    const fallback = name === 'format'
+      ? '`og`'
+      : name === 'scale'
+        ? '`1`'
+        : name === 'theme'
+          ? '`dark`'
+          : name === 'variant'
+            ? '`standard`'
+            : name === 'output'
+              ? '`png`'
+              : name === 'size'
+                ? '`1024` / `512` (maskable)'
+                : '—'
     const max = 'maxLength' in def ? ` Up to ${def.maxLength} characters.` : ''
     rows.push(`| \`${name}\` | ${type} | ${fallback} | ${def.description}${max} |`)
   }
@@ -89,8 +101,8 @@ export function expandComponentsToMarkdown(raw: string): string {
     .replace(/^<\/Callout>$/gm, '')
     .replace(/<Publications([^>]*)\/>/g, (_, attrs: string) =>
       Object.entries(formats).filter(([key]) => !attrs.includes('overview') || key === 'banner')
-        .map(([key, f]) => `- [${f.label} (${f.width} × ${f.height})](${SITE_ORIGIN}/amansanoj/og-studio?format=${key})`).join('\n'))
-    .replace(/<ImageActions format="(\w+)"\s*\/>/g, '[Open live image](' + SITE_ORIGIN + '/amansanoj/og-studio?format=$1)')
+        .map(([key, f]) => `- [${f.label} (${f.width} × ${f.height})](${SITE_ORIGIN}/amansanoj/asset-studio?format=${key})`).join('\n'))
+    .replace(/<ImageActions format="(\w+)"\s*\/>/g, '[Open live image](' + SITE_ORIGIN + '/amansanoj/asset-studio?format=$1)')
     .replace(/<ImageParameters\s*\/>/g, () => renderImageParametersMarkdown())
     .replace(/<ConstructionSpecimen\b[^>]*\/>/g, () => renderConstructionSpecimenMarkdown())
     .replace(/<\/?Cards\s*>/g, '')

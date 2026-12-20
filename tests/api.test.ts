@@ -146,7 +146,7 @@ test('the shared cache survives handler replacement and separates rendering inpu
   expect(renders).toBe(6)
   expect(store.size).toBe(7)
   for(const [url,response] of store){
-    expect(url).toMatch(/^https:\/\/og\.amansanoj\.com\/\.cache\/[a-f0-9]{64}$/)
+    expect(url).toMatch(/^https:\/\/studio\.amansanoj\.com\/\.cache\/[a-f0-9]{64}$/)
     const cc = response.headers.get('cache-control') ?? ''
     expect(cc.includes('max-age=300') || cc.includes('max-age=3600')).toBe(true)
   }
@@ -157,7 +157,7 @@ test('authenticated requests send Bearer token, never leak it, and handle 401 cl
   const seenAuth: (string | null)[] = []
   const okHandler = createHandler(async (url, init) => {
     if (url.endsWith('/readme')) {
-      return new Response('# ![Public Tool](https://og.amansanoj.com/other-org/public-tool?format=banner)\n', { status: 200 })
+      return new Response('# ![Public Tool](https://studio.amansanoj.com/other-org/public-tool?format=banner)\n', { status: 200 })
     }
     expect(url).toBe('https://api.github.com/repos/other-org/public-tool')
     seenAuth.push(new Headers(init.headers).get('authorization'))
@@ -312,12 +312,12 @@ test('repository discovery supports owner listing, search, pagination, caching a
     if (url.startsWith('https://api.github.com/users/amansanoj/repos')) {
       return Response.json([
         {
-          name: 'og-studio',
+          name: 'asset-studio',
           owner: { login: 'amansanoj' },
           private: false,
           visibility: 'public',
           description: 'Social images',
-          homepage: 'https://og.amansanoj.com',
+          homepage: 'https://studio.amansanoj.com',
           updated_at: '2026-12-01T00:00:00Z',
           stargazers_count: 10,
         },
@@ -353,7 +353,7 @@ test('repository discovery supports owner listing, search, pagination, caching a
   const ownerJson = await ownerRes.json()
   expect(ownerJson.hasMore).toBe(true)
   expect(ownerJson.items.length).toBe(1)
-  expect(ownerJson.items[0].fullName).toBe('amansanoj/og-studio')
+  expect(ownerJson.items[0].fullName).toBe('amansanoj/asset-studio')
 
   // Repeated owner query hits cache.
   const ownerHit = await handler(request('/api/repos?owner=amansanoj&page=1&per_page=20'))
@@ -378,25 +378,25 @@ test('self-referential README banner H1 resolves alt text without recursive fetc
   const handler = createHandler(async (url) => {
     seenUrls.push(url)
     if (url.endsWith('/readme')) {
-      return new Response('# ![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)\n', { status: 200 })
+      return new Response('# ![Asset Studio](https://studio.amansanoj.com/amansanoj/asset-studio?format=banner)\n', { status: 200 })
     }
-    if (url === 'https://api.github.com/repos/amansanoj/og-studio') {
+    if (url === 'https://api.github.com/repos/amansanoj/asset-studio') {
       return Response.json({
-        name: 'og-studio',
+        name: 'asset-studio',
         owner: { login: 'amansanoj' },
         private: false,
         visibility: 'public',
-        description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
-        homepage: 'https://og.amansanoj.com',
+        description: 'Generate publication images and application icons using the Aman Sanoj design system.',
+        homepage: 'https://studio.amansanoj.com',
       })
     }
     throw new Error('Unexpected fetch: ' + url)
   }, echo)
-  const meta = await handler(request('/api/meta/amansanoj/og-studio'))
+  const meta = await handler(request('/api/meta/amansanoj/asset-studio'))
   expect(meta.status).toBe(200)
-  expect((await meta.json()).title).toBe('OG Studio')
+  expect((await meta.json()).title).toBe('Asset Studio')
   expect(seenUrls).toEqual([
-    'https://api.github.com/repos/amansanoj/og-studio',
-    'https://api.github.com/repos/amansanoj/og-studio/readme',
+    'https://api.github.com/repos/amansanoj/asset-studio',
+    'https://api.github.com/repos/amansanoj/asset-studio/readme',
   ])
 })

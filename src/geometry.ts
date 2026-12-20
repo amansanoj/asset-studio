@@ -2,7 +2,7 @@ import tokens from "@amansanoj/brand/tokens" with { type: "json" };
 import { formats, type AppIconTheme } from "./schema.js";
 
 /**
- * Shared mathematical constants and artwork subdivision geometry for OG Studio
+ * Shared mathematical constants and artwork subdivision geometry for Asset Studio
  * publication covers. Imported by both the WASM renderer and the documentation
  * construction specimen so measurements never drift.
  */
@@ -71,7 +71,7 @@ export const APP_ICON_CONFIG = {
 
 export const REFERENCE_APP_ICONS = [
   { slug: "brand", name: "Brand", note: "Short single word" },
-  { slug: "og-studio", name: "OG Studio", note: "Multiword product name" },
+  { slug: "asset-studio", name: "Asset Studio", note: "Multiword product name" },
   { slug: "portfolio", name: "Portfolio", note: "Longer single word" },
   { slug: "design-notes", name: "Design Notes", note: "Balanced multiline composition" },
 ] as const;

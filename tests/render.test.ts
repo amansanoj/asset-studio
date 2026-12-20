@@ -30,7 +30,7 @@ function inspect(png: Buffer) {
   }
   expect(offset).toBe(png.length);
   expect(chunks.join(" ")).toMatch(/^IHDR tEXt tEXt (IDAT )+IEND$/);
-  expect(text[0]).toBe("Software\0OG Studio");
+  expect(text[0]).toBe("Software\0Asset Studio");
   expect(text[1]).toStartWith("Description\0");
   expect(text[1]).not.toMatch(/version|timestamp|buildId/i);
   const spec = JSON.parse(text[1]!.slice(12));
@@ -236,22 +236,22 @@ test('AS monogram stands alone and website strips protocol prefix', async () => 
   for (const format of ['og', 'banner', 'github'] as const) {
     const { spec } = inspect(await render({
       format,
-      title: 'OG Studio',
-      description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
-      url: 'https://og.amansanoj.com/',
+      title: 'Asset Studio',
+      description: 'Generate publication images and application icons using the Aman Sanoj design system.',
+      url: 'https://studio.amansanoj.com/',
       scale: 1,
     }))
     expect('packageName' in spec.lockup).toBeFalse()
     expect('packageSize' in spec.typography).toBeFalse()
     expect(spec.lockup.logo.width).toBe(80)
-    expect(spec.text.title.lines.join(' ')).toBe('OG Studio')
-    expect(spec.text.url.lines).toEqual(['og.amansanoj.com'])
+    expect(spec.text.title.lines.join(' ')).toBe('Asset Studio')
+    expect(spec.text.url.lines).toEqual(['studio.amansanoj.com'])
   }
 
   // Preserves path when present on website URL.
   const withPath = inspect(await render({
     ...fixture,
-    url: 'https://github.com/amansanoj/og-studio',
+    url: 'https://github.com/amansanoj/asset-studio',
   }))
-  expect(withPath.spec.text.url.lines).toEqual(['github.com/amansanoj/og-studio'])
+  expect(withPath.spec.text.url.lines).toEqual(['github.com/amansanoj/asset-studio'])
 })

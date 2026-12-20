@@ -36,7 +36,7 @@ for (const item of navigation.pages) {
 
 /** Homepage artwork represents the entire product, not just the page title. */
 export const HOME_METADATA = {
-  ogImageTitle: "OG Studio",
+  ogImageTitle: "Asset Studio",
   ogImageSubtitle: undefined as string | undefined,
 } as const;
 

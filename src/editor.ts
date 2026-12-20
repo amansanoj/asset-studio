@@ -49,12 +49,12 @@ type DiscoverPayload = {
 }
 
 const example: Content = {
-  title: 'OG Studio',
-  description: 'Generate Open Graph images, README banners, GitHub social previews and application icons from public repositories or custom content.',
-  url: 'og.amansanoj.com',
+  title: 'Asset Studio',
+  description: 'Generate publication images and application icons using the Aman Sanoj design system.',
+  url: 'studio.amansanoj.com',
 }
 
-const STORAGE_KEY = 'og-studio-state-v1'
+const STORAGE_KEY = 'asset-studio-state-v1'
 
 const input = (key: Field) => get<HTMLInputElement | HTMLTextAreaElement>(key)
 const repo = get<HTMLInputElement>('repository')

@@ -15,7 +15,7 @@ const { page } = Astro.props
 const { body: Content, toc } = await page.data.load()
 const tree = await source.serializePageTree(source.getPageTree())
 const playground = page.slugs[0] === 'playground'
-const githubUrl = 'https://github.com/amansanoj/og-studio/blob/main/content/docs/' + encodeURI(page.path)
+const githubUrl = 'https://github.com/amansanoj/asset-studio/blob/main/content/docs/' + encodeURI(page.path)
 const slug = page.slugs.join('/')
 const markdownUrl = '/' + (slug || 'index') + '.md'
 const ogImagePath = !slug

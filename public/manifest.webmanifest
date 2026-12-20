@@ -1,6 +1,6 @@
 {
-  "name": "OG Studio",
-  "short_name": "OG Studio",
+  "name": "Asset Studio",
+  "short_name": "Asset Studio",
   "start_url": "/",
   "scope": "/",
   "display": "browser",
@@ -8,19 +8,19 @@
   "theme_color": "#050505",
   "icons": [
     {
-      "src": "/icons/og-studio-dark-192.png",
+      "src": "/icons/asset-studio-dark-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/og-studio-dark-512.png",
+      "src": "/icons/asset-studio-dark-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/og-studio-dark-maskable-512.png",
+      "src": "/icons/asset-studio-dark-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

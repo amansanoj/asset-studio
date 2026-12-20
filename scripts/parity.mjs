@@ -66,7 +66,7 @@ try {
       await page.selectOption('#format', format)
       await ready()
       const elapsed = performance.now() - t
-      const state = JSON.parse(await page.evaluate(() => localStorage.getItem('og-studio-state-v1')))
+      const state = JSON.parse(await page.evaluate(() => localStorage.getItem('asset-studio-state-v1')))
       assert.equal(state.manual.title, 'Café & tools')
       const params = new URLSearchParams({
         title: state.manual.title,

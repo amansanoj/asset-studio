@@ -23,14 +23,14 @@ const worker = new Miniflare(
     ],
     outboundService: async (request) => {
       if (request.url === 'https://api.github.com/repos/amansanoj/brand/readme') {
-        return new Response('# ![Design system](https://og.amansanoj.com/amansanoj/brand?format=banner)\n', { status: 200 })
+        return new Response('# ![Design system](https://studio.amansanoj.com/amansanoj/brand?format=banner)\n', { status: 200 })
       }
       assert.equal(request.url, 'https://api.github.com/repos/amansanoj/brand')
       calls++
       if (live) {
         const response = await fetch(request.url, {
           redirect: 'manual',
-          headers: { 'User-Agent': 'OG-Studio' },
+          headers: { 'User-Agent': 'Asset-Studio' },
         })
         return Response.json(await response.json(), { status: response.status })
       }
@@ -45,7 +45,7 @@ const worker = new Miniflare(
     },
   }),
 )
-const get = (path) => worker.dispatchFetch('https://og.amansanoj.com' + path)
+const get = (path, origin = 'https://studio.amansanoj.com') => worker.dispatchFetch(origin + path)
 try {
   for (const path of ['/api/meta/amansanoj/brand', '/api/meta/AMANsanoj/brand']) {
     const response = await get(path)
@@ -66,13 +66,17 @@ try {
   }
   assert.equal(calls, 1)
   assert.equal((await get('/manual?scale=9&title=demo')).status, 400)
-  const iconPng = await get('/manual?format=icon&title=OG%20Studio&size=512')
+  const iconPng = await get('/manual?format=icon&title=Asset%20Studio&size=512')
   assert.equal(iconPng.status, 200)
   assert.equal(iconPng.headers.get('content-type'), 'image/png')
   const iconBuf = Buffer.from(await iconPng.arrayBuffer())
   assert.equal(iconBuf.readUInt32BE(16), 512)
   assert.equal(iconBuf.readUInt32BE(20), 512)
-  const iconSvg = await get('/manual?format=icon&title=OG%20Studio&output=svg&theme=light')
+  // Verify legacy og.amansanoj.com alias produces identical bytes via shared Cache API
+  const legacyPng = await get('/manual?format=icon&title=Asset%20Studio&size=512', 'https://og.amansanoj.com')
+  assert.equal(legacyPng.status, 200)
+  assert(Buffer.from(await legacyPng.arrayBuffer()).equals(iconBuf))
+  const iconSvg = await get('/manual?format=icon&title=Asset%20Studio&output=svg&theme=light')
   assert.equal(iconSvg.status, 200)
   assert.equal(iconSvg.headers.get('content-type'), 'image/svg+xml; charset=utf-8')
   assert.match(await iconSvg.text(), /viewBox="0 0 1024 1024"/)

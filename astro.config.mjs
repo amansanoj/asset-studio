@@ -92,7 +92,7 @@ function phosphorFumadocsPlugin() {
 }
 
 export default defineConfig({
-  site: 'https://og.amansanoj.com',
+  site: 'https://studio.amansanoj.com',
   output: 'static',
   trailingSlash: 'always',
   integrations: [

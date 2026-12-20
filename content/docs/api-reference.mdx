@@ -6,29 +6,29 @@ icon: Code
 
 ## Request a PNG
 
-Send a public `GET` request to `https://og.amansanoj.com`. No API key is required. A successful request returns `200` with `Content-Type: image/png` (or `image/svg+xml; charset=utf-8` when `format=icon&output=svg`). Use `HEAD` to check the headers without downloading the file.
+Send a public `GET` request to `https://studio.amansanoj.com` (the legacy `https://og.amansanoj.com` host remains active as a direct alias with identical paths, query parameters and responses). No API key is required. A successful request returns `200` with `Content-Type: image/png` (or `image/svg+xml; charset=utf-8` when `format=icon&output=svg`). Use `HEAD` to check the headers without downloading the file.
 
 <Tabs items={["Repository", "Manual", "Application icon"]}>
 <Tab value="Repository">
 ```sh
-curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=banner' -o banner.png
+curl --fail 'https://studio.amansanoj.com/amansanoj/asset-studio?format=banner' -o banner.png
 ```
 </Tab>
 <Tab value="Manual">
 ```sh
-curl --fail 'https://og.amansanoj.com/manual?title=Field%20notes' -o cover.png
+curl --fail 'https://studio.amansanoj.com/manual?title=Field%20notes' -o cover.png
 ```
 </Tab>
 <Tab value="Application icon">
 ```sh
-curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=icon&size=512' -o icon-512.png
-curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=icon&variant=maskable' -o icon-maskable-512.png
-curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=icon&output=svg' -o icon.svg
+curl --fail 'https://studio.amansanoj.com/amansanoj/asset-studio?format=icon&size=512' -o icon-512.png
+curl --fail 'https://studio.amansanoj.com/amansanoj/asset-studio?format=icon&variant=maskable' -o icon-maskable-512.png
+curl --fail 'https://studio.amansanoj.com/amansanoj/asset-studio?format=icon&output=svg' -o icon.svg
 ```
 </Tab>
 </Tabs>
 
-[Open the banner](/amansanoj/og-studio?format=banner) · [Open the manual image](/manual?title=Field%20notes) · [OpenAPI specification](/api/openapi.json)
+[Open the banner](/amansanoj/asset-studio?format=banner) · [Open the manual image](/manual?title=Field%20notes) · [OpenAPI specification](/api/openapi.json)
 
 ## Endpoints
 
@@ -43,8 +43,8 @@ curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=icon&output=svg
 Metadata, discovery and configuration return JSON. For discovery, supply an `owner` or a search string `q` of 2–100 characters. Use `page` (1–10, default 1) and `per_page` (1–30, default 20).
 
 ```sh
-curl -f 'https://og.amansanoj.com/api/repos?owner=amansanoj&per_page=5'
-curl -f 'https://og.amansanoj.com/api/meta/amansanoj/og-studio'
+curl -f 'https://studio.amansanoj.com/api/repos?owner=amansanoj&per_page=5'
+curl -f 'https://studio.amansanoj.com/api/meta/amansanoj/asset-studio'
 ```
 
 ## Image parameters
@@ -56,7 +56,7 @@ Use each key once. Unknown keys, control characters and blank titles are rejecte
 
 <ImageParameters />
 
-[Open a 2× banner with a custom title](</amansanoj/brand?format=banner&title=Brand&scale=2>) · [Open a light application icon SVG](</manual?format=icon&title=OG%20Studio&theme=light&output=svg>)
+[Open a 2× banner with a custom title](</amansanoj/brand?format=banner&title=Brand&scale=2>) · [Open a light application icon SVG](</manual?format=icon&title=Asset%20Studio&theme=light&output=svg>)
 
 ## Repository identifiers
 

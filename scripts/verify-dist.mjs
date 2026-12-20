@@ -6,9 +6,9 @@ import { dynamic } from '../src/routes.mjs'
 import { parseOptions } from '../src/schema.ts'
 
 const read = (name) => readFileSync(join('dist', name), 'utf8')
-const origin = 'https://og.amansanoj.com'
-const siteBrand = 'OG Studio'
-const siteName = 'OG Studio'
+const origin = 'https://studio.amansanoj.com'
+const siteBrand = 'Asset Studio'
+const siteName = 'Asset Studio'
 const map = read('sitemap-0.xml')
 const files = readdirSync('dist', { recursive: true }).filter((file) => file.endsWith('index.html'))
 const titles = new Set()
@@ -31,7 +31,7 @@ function getLink(html, rel, type) {
   return html.match(reRev)?.[1]
 }
 
-for (const path of ['/robots.txt', '/favicon.svg', '/sitemap-index.xml', '/_astro/test.js', '/og-home.png', '/assets/favicon-light.svg', '/icons/og-studio-dark-512.png', '/single', '/api/openapi.json', '/api/search.json']) {
+for (const path of ['/robots.txt', '/favicon.svg', '/sitemap-index.xml', '/_astro/test.js', '/og-home.png', '/assets/favicon-light.svg', '/icons/asset-studio-dark-512.png', '/single', '/api/openapi.json', '/api/search.json']) {
   assert(!dynamic(path), path)
 }
 for (const path of ['/manual', '/org/project', '/api/config', '/api/repos', '/api/meta/org/project']) {
@@ -121,11 +121,23 @@ for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen', '
 
 assert(existsSync(join('dist', 'apple-touch-icon.png')), 'Missing apple-touch-icon.png')
 assert(existsSync(join('dist', 'manifest.webmanifest')), 'Missing manifest.webmanifest')
+for (const theme of ['dark', 'light']) {
+  for (const name of [`asset-studio-${theme}-192.png`, `asset-studio-${theme}-512.png`, `asset-studio-${theme}-maskable-512.png`]) {
+    assert(existsSync(join('dist', 'icons', name)), `Missing icons/${name}`)
+  }
+}
+for (const slug of ['brand', 'asset-studio', 'portfolio', 'design-notes']) {
+  for (const name of [`${slug}-dark-512.png`, `${slug}-light-512.png`, `${slug}-dark-maskable-512.png`]) {
+    assert(existsSync(join('dist', 'specimens', 'icons', name)), `Missing specimens/icons/${name}`)
+  }
+}
+assert(!readdirSync(join('dist', 'icons')).some((f) => f.includes('og-studio')), 'Retired og-studio icons remain in dist/icons')
+assert(!readdirSync(join('dist', 'specimens', 'icons')).some((f) => f.includes('og-studio')), 'Retired og-studio specimen icons remain')
 for (const sec of ['getting-started', 'guides', 'reference']) {
   assert(existsSync(join('dist', sec, 'llms-full.txt')), `Missing ${sec}/llms-full.txt`)
 }
 const llmsTxt = read('llms.txt')
-assert(llmsTxt.startsWith('# OG Studio\n'))
+assert(llmsTxt.startsWith('# Asset Studio\n'))
 assert(llmsTxt.includes(origin + '/llms-full.txt'))
 assert(llmsTxt.includes(origin + '/api-reference.md'))
 assert(llmsTxt.includes(origin + '/application-icons.md'))
@@ -141,7 +153,7 @@ assert(!read('api-reference.md').includes('<ImageParameters'))
 assert(!read('design.md').includes('<ConstructionSpecimen'))
 
 // Verify retired product names are absent from generated HTML, Markdown, JSON and text artifacts.
-const retiredPattern = /repo[-_ ]og|repo-og-generator|aman sanoj repo|aman sanoj og studio/i
+const retiredPattern = /repo[-_ ]og|repo-og-generator|aman sanoj repo|aman sanoj og studio|aman sanoj asset studio|\bog[-_ ]studio\b|og_studio_prod/i
 for (const rel of ['llms.txt', 'llms-full.txt', 'api/search.json', 'api/openapi.json', '404.html']) {
   assert(!retiredPattern.test(read(rel)), `Retired identifier leaked into ${rel}`)
 }
@@ -151,6 +163,6 @@ for (const file of files) {
 
 const spec = JSON.parse(read('api/openapi.json'))
 assert.equal(spec.openapi, '3.1.0')
-assert.equal(spec.info.title, 'OG Studio')
+assert.equal(spec.info.title, 'Asset Studio')
 assert(spec.paths['/manual'].get.responses['200'].content['image/png'])
 console.log('Verified routes, links, metadata, search cleanliness, retired-name absence and images on', files.length, 'indexable pages')

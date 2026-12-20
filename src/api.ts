@@ -238,7 +238,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
   async function cacheKeyUrl(key: string) {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
     const hex = Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
-    return 'https://og.amansanoj.com/.cache/' + hex
+    return 'https://studio.amansanoj.com/.cache/' + hex
   }
 
   async function cacheGet<T>(key: string, read: (r: Response) => Promise<T>): Promise<T | undefined> {
@@ -273,7 +273,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
           redirect: 'manual',
           headers: {
             Accept: accept,
-            'User-Agent': 'OG-Studio',
+            'User-Agent': 'Asset-Studio',
             ...(token && { Authorization: 'Bearer ' + token }),
             ...(etag && { 'If-None-Match': etag }),
           },

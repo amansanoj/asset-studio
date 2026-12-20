@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Sitemap: https://og.amansanoj.com/sitemap-index.xml
+Sitemap: https://studio.amansanoj.com/sitemap-index.xml
