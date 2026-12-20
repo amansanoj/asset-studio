@@ -1,21 +1,20 @@
 ---
 import { formats, parameters } from '../schema'
 import '../editor.css'
+import { field, primaryAction, segment, segments } from './controls'
+import { Inspector } from './Inspector'
 import {
   PencilSimpleIcon,
   GitBranchIcon,
   ArrowCounterClockwiseIcon,
   ArrowsClockwiseIcon,
   DownloadSimpleIcon,
-  FrameCornersIcon,
-  CaretDownIcon,
   CopyIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { buttonVariants } from 'fumadocs-ui/components/ui/button'
 
-const outline = buttonVariants({ variant: 'outline' })
-const primary = buttonVariants({ variant: 'primary' })
+const outline = buttonVariants({ variant: 'outline', size: 'sm' })
 const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
 ---
 <div class="editor-width">
@@ -32,14 +31,14 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
           </button>
         </div>
       </div>
-      <div class="modes" role="group" aria-label="Content source">
-        <button id="github" type="button" aria-pressed="false"><GitBranchIcon size={16} aria-hidden="true" />GitHub</button>
-        <button id="manual" type="button" aria-pressed="true"><PencilSimpleIcon size={16} aria-hidden="true" />Manual</button>
+      <div class:list={[segments, "w-full"]} role="group" aria-label="Content source">
+        <button class={segment} id="github" type="button" aria-pressed="false"><GitBranchIcon size={16} aria-hidden="true" />GitHub</button>
+        <button class={segment} id="manual" type="button" aria-pressed="true"><PencilSimpleIcon size={16} aria-hidden="true" />Manual</button>
       </div>
       <div id="lookup" class="lookup" hidden>
         <label for="repository">Public repository</label>
         <div class="combo">
-          <input
+          <input class={field}
             id="repository"
             type="text"
             role="combobox"
@@ -52,7 +51,7 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
             spellcheck="false"
             maxlength="250"
           />
-          <div id="suggestions" class="suggestions" role="listbox" aria-label="Public repositories" hidden></div>
+          <div id="suggestions" class="suggestions rounded-md border border-fd-border bg-fd-popover text-fd-popover-foreground shadow-lg" role="listbox" aria-label="Public repositories" hidden></div>
         </div>
         <div id="source-status" class="source-status" role="status" aria-live="polite"></div>
       </div>
@@ -61,15 +60,15 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
     <section class="fields" aria-label="Image content">
       <label>
         <span class="label-row">Title<span class="badge" data-override="title" hidden>Override</span></span>
-        <input id="title" maxlength={parameters.title.maxLength} autocomplete="off" required placeholder="Project name" />
+        <input class={field} id="title" maxlength={parameters.title.maxLength} autocomplete="off" required placeholder="Project name" />
       </label>
       <label>
         <span class="label-row">Description<span class="badge" data-override="description" hidden>Override</span></span>
-        <textarea id="description" rows="4" maxlength={parameters.description.maxLength} placeholder="Optional"></textarea>
+        <textarea class={field} id="description" rows="4" maxlength={parameters.description.maxLength} placeholder="Optional"></textarea>
       </label>
       <label>
         <span class="label-row">Website label<span class="badge" data-override="url" hidden>Override</span></span>
-        <input id="url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength={parameters.url.maxLength} placeholder="example.com" />
+        <input class={field} id="url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength={parameters.url.maxLength} placeholder="example.com" />
       </label>
     </section>
 
@@ -79,12 +78,12 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
         <div id="output-spec" class="output-spec" aria-live="polite"></div>
       </div>
       <div class="output-grid">
-        <label>Format<select id="format">
+        <label>Format<select class={field} id="format">
           {Object.entries(formats).map(([key, entry]) => (
             <option value={key}>{entry.label}</option>
           ))}
         </select></label>
-        <label>Scale<select id="scale">
+        <label>Scale<select class={field} id="scale">
           {[1, 2, 3].map((s) => <option value={s}>{s}×</option>)}
         </select></label>
       </div>
@@ -93,9 +92,9 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
     <section class="preview">
       <div class="bar">
         <h2>Preview</h2>
-        <div class="modes preview-modes" role="group" aria-label="Preview size">
-          <button id="view-full" type="button" aria-pressed="true">Full</button>
-          <button id="view-thumb" type="button" aria-pressed="false">Thumbnail</button>
+        <div class={segments} role="group" aria-label="Preview size">
+          <button class={segment} id="view-full" type="button" aria-pressed="true">Full</button>
+          <button class={segment} id="view-thumb" type="button" aria-pressed="false">Thumbnail</button>
         </div>
       </div>
       <div class="stage" id="stage">
@@ -115,7 +114,7 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
       </div>
       <div class="actions" id="actions">
         <div class="copy-group">
-          <select id="copy-kind" aria-label="Copy format">
+          <select class={field} id="copy-kind" aria-label="Copy format">
             <option value="url">URL</option>
             <option value="md">Markdown</option>
             <option value="heading">README H1</option>
@@ -125,15 +124,11 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
             <CopyIcon size={16} aria-hidden="true" /><span id="copy-label">Copy</span>
           </button>
         </div>
-        <button class={primary} id="download" type="button" disabled>
+        <button class={primaryAction} id="download" type="button" disabled>
           <DownloadSimpleIcon size={16} aria-hidden="true" />Download PNG
         </button>
       </div>
-      <details id="inspector">
-        <summary>
-          <FrameCornersIcon size={16} aria-hidden="true" />Inspect PNG metadata
-          <CaretDownIcon size={16} aria-hidden="true" />
-        </summary>
+      <Inspector client:load>
         <div id="metrics"></div>
         <a href="/design/">Explore the construction grid</a>
         <div class="bar inspector-bar">
@@ -143,7 +138,7 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
           </button>
         </div>
         <pre id="raw" tabindex="0"></pre>
-      </details>
+      </Inspector>
     </section>
 
     <div id="notice" role="status" aria-live="polite"></div>

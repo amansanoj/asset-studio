@@ -248,29 +248,13 @@ table th code {
 }
 
 .blueprint { margin-block: 1.5rem }
-.blueprint-tools, .blueprint-tools [role=group] {
+.blueprint-tools {
   display: flex;
   align-items: center;
-  gap: .25rem;
-}
-.blueprint-tools {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: .75rem;
   margin-bottom: 1rem;
-  font-size: .875rem;
-}
-.blueprint-tools :is(button,select) {
-  padding: .45rem .75rem;
-  border-radius: var(--radius);
-  cursor: pointer;
-  background: var(--background);
-}
-.blueprint-tools select { border: 1px solid var(--color-fd-border) }
-.blueprint-tools button:hover { background: var(--color-fd-muted) }
-.blueprint-tools [aria-pressed=true] {
-  background: var(--primary);
-  color: var(--color-fd-primary-foreground);
 }
 .blueprint svg { width: 100%; outline: 1px solid var(--color-fd-border) }
 .blueprint figcaption { margin-top: .75rem; font-size: .9375rem }

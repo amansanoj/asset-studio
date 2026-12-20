@@ -1,3 +1,4 @@
+import { primaryAction } from "./controls";
 import { ArrowLeftIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { type SerializedPageTree, useFumadocsLoader } from "fumadocs-core/source/client";
 import { buttonVariants } from "fumadocs-ui/components/ui/button";
@@ -14,7 +15,7 @@ function RecoveryActions() {
     <div className="flex flex-col gap-2 sm:flex-row">
       <a
         href="/"
-        className={buttonVariants({ variant: "primary", className: "min-h-11 gap-2 px-4" })}
+        className={`${primaryAction} min-h-11 gap-2 px-4`}
       >
         <ArrowLeftIcon size={18} aria-hidden="true" />
         Back to overview

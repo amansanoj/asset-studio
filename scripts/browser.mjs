@@ -5,6 +5,26 @@ import {readFile} from 'node:fs/promises'
 
 const base = process.env.APP_URL || 'http://127.0.0.1:3000'
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+// A generic hover background used to override the selected layer's surface
+// while leaving its foreground unchanged. Verify both colors after transitions.
+async function checkSelection(page, button) {
+  const colors = () => button.evaluate(el => {
+    const style = getComputedStyle(el)
+    return [style.color, style.backgroundColor]
+  })
+  await page.mouse.move(1, 1)
+  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  const selected = await colors()
+  await button.hover()
+  await button.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+  assert.deepEqual(await colors(), selected)
+  await page.mouse.move(1, 1)
+  await page.keyboard.press('Tab')
+  await button.focus()
+  assert(await button.evaluate(el => el.matches(':focus-visible')))
+  assert.deepEqual(await colors(), selected)
+}
+
 try {
   for (const theme of ['light','dark']) {
     const page = await browser.newPage({colorScheme:theme})
@@ -16,6 +36,13 @@ try {
     await page.emulateMedia({colorScheme:other})
     await page.waitForFunction(mode => document.querySelector('[data-brand-favicon-live]')?.getAttribute('href') === '/assets/favicon-'+mode+'.svg', other)
     await page.waitForFunction(mode => document.documentElement.classList.contains(mode),other)
+    await page.emulateMedia({colorScheme:theme})
+    await page.goto(base+'/design/')
+    await checkSelection(page, page.getByRole('button',{name:'Grid',exact:true}))
+    await page.goto(base+'/playground/')
+    await page.waitForSelector('#download:enabled')
+    await checkSelection(page, page.locator('#manual'))
+    await checkSelection(page, page.locator('#view-full'))
     await page.close()
   }
   const direct = await browser.newPage()
@@ -98,7 +125,7 @@ try {
     await page.fill('#title','Sample project')
     await page.selectOption('#format','github')
     await ready()
-    await page.click('#inspector summary')
+    await page.getByRole('button', { name: 'Inspect PNG metadata' }).click()
     assert.deepEqual(JSON.parse(await page.innerText('#raw')).canvas,[1280,640])
     for (const [key,prefix] of Object.entries({md:'![Sample project]',heading:'# ![Sample project]',url:base+'/manual',html:'<img'})) {
       await page.selectOption('#copy-kind',key)
@@ -136,6 +163,20 @@ try {
     await ready()
     assert.equal(requests.length,3)
     assert.equal(await page.inputValue('#title'),'An override')
+    await page.route('**/api/repos?**', route => {
+      const first = new URL(route.request().url()).searchParams.get('page') === '1'
+      const title = first ? 'first' : 'second'
+      return route.fulfill({json:{items:[{fullName:'demo/'+title,title,description:'',url:''}],hasMore:first}})
+    })
+    await page.fill('#repository','demo/')
+    await page.waitForSelector('#repo-more')
+    await page.keyboard.press('ArrowUp')
+    assert.equal(await page.getAttribute('#repository','aria-activedescendant'),'repo-more')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('#repo-opt-1[aria-selected=true]')
+    await page.keyboard.press('Enter')
+    await ready()
+    assert.equal(await page.inputValue('#repository'),'demo/second')
     if (width < 768) {
       await page.getByRole('button',{name:'Open Sidebar'}).click()
       const sidebar = page.locator('#nd-sidebar-mobile')

@@ -119,6 +119,8 @@ function fill() {
 }
 
 function closeSuggestions() {
+  window.clearTimeout(discoverTimer)
+  discoverAbort?.abort()
   suggestionsEl.hidden = true
   repo.setAttribute('aria-expanded', 'false')
   repo.removeAttribute('aria-activedescendant')
@@ -131,6 +133,7 @@ function renderSuggestions(
 ) {
   suggestionItems = items
   suggestionIndex = -1
+  repo.removeAttribute('aria-activedescendant')
   suggestionsEl.replaceChildren()
   if (opts.loading) {
     const el = document.createElement('div')
@@ -162,6 +165,7 @@ function renderSuggestions(
   items.forEach((item, idx) => {
     const option = document.createElement('button')
     option.type = 'button'
+    option.tabIndex = -1
     option.className = 'suggestion'
     option.id = 'repo-opt-' + idx
     option.setAttribute('role', 'option')
@@ -176,20 +180,24 @@ function renderSuggestions(
       desc.textContent = item.description
       option.append(desc)
     }
-    option.onmousedown = (event) => {
-      event.preventDefault()
-      selectSuggestion(item)
-    }
+    option.onclick = () => selectSuggestion(item)
     suggestionsEl.append(option)
   })
   if (opts.hasMore) {
     const more = document.createElement('button')
     more.type = 'button'
-    more.className = 'suggestion-more'
+    more.tabIndex = -1
+    more.id = 'repo-more'
+    more.setAttribute('role', 'option')
+    more.setAttribute('aria-selected', 'false')
+    more.className = 'suggestion suggestion-more'
     more.textContent = 'Load more repositories'
-    more.onmousedown = (event) => {
-      event.preventDefault()
-      void loadDiscovery(suggestionMode, suggestionQuery, suggestionPage + 1, true)
+    more.onclick = async () => {
+      const start = suggestionItems.length
+      more.disabled = true
+      more.textContent = 'Loading repositories…'
+      await loadDiscovery(suggestionMode, suggestionQuery, suggestionPage + 1, true)
+      if (!suggestionsEl.hidden && suggestionItems.length > start) highlightSuggestion(start)
     }
     suggestionsEl.append(more)
   }
@@ -258,6 +266,7 @@ async function loadDiscovery(mode: 'owner' | 'search', query: string, page = 1, 
     const stale = response.headers.get('x-og-cache') === 'stale'
     if (!response.ok) {
       const issue = await response.json().catch(() => null)
+      controller.signal.throwIfAborted()
       renderSuggestions([], { message: issue?.error || 'Could not load repositories.' })
       if (issue?.code === 'rate_limited') setSourceStatus(issue.error, 'error')
       return
@@ -281,7 +290,7 @@ async function loadDiscovery(mode: 'owner' | 'search', query: string, page = 1, 
 }
 
 function triggerDiscovery(forceOwner = false) {
-  window.clearTimeout(discoverTimer)
+  closeSuggestions()
   const rawVal = repo.value.trim()
   if (!rawVal || /^https?:\/\//i.test(rawVal)) {
     closeSuggestions()
@@ -710,6 +719,10 @@ repo.oninput = () => {
 }
 
 repo.onkeydown = (event) => {
+  if (event.key === 'Escape') {
+    closeSuggestions()
+    return
+  }
   if (suggestionsEl.hidden) {
     if (event.key === 'ArrowDown' && repo.value.trim()) {
       triggerDiscovery(true)
@@ -721,19 +734,16 @@ repo.onkeydown = (event) => {
     highlightSuggestion(suggestionIndex + 1)
   } else if (event.key === 'ArrowUp') {
     event.preventDefault()
-    highlightSuggestion(suggestionIndex - 1)
-  } else if (event.key === 'Enter' && suggestionIndex >= 0 && suggestionItems[suggestionIndex]) {
+    highlightSuggestion(suggestionIndex < 0 ? -1 : suggestionIndex - 1)
+  } else if (event.key === 'Enter' && suggestionIndex >= 0) {
     event.preventDefault()
-    selectSuggestion(suggestionItems[suggestionIndex]!)
-  } else if (event.key === 'Escape') {
-    event.preventDefault()
-    closeSuggestions()
+    suggestionsEl.querySelector<HTMLButtonElement>('[aria-selected=true]')?.click()
   }
 }
 
-repo.onblur = () => {
-  window.setTimeout(closeSuggestions, 120)
-}
+// Keep focus on the combobox for pointer and keyboard selection alike.
+suggestionsEl.onmousedown = event => event.preventDefault()
+repo.onblur = closeSuggestions
 
 for (const control of [format, scale]) {
   control.onchange = () => {

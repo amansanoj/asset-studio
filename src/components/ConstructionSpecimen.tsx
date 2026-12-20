@@ -1,3 +1,4 @@
+import { field, segment, segments } from './controls'
 import { useState } from 'react'
 import { formats, type Format } from '../schema'
 import { OG_CONFIG, computeArtwork, formatPaddingY, round } from '../geometry'
@@ -19,11 +20,11 @@ export function ConstructionSpecimen() {
 
   return <figure className="blueprint not-prose">
     <div className="blueprint-tools">
-      <div role="group" aria-label="Construction layer">
-        {layers.map(name => <button key={name} type="button" aria-pressed={name === layer}
+      <div className={segments} role="group" aria-label="Construction layer">
+        {layers.map(name => <button className={segment} key={name} type="button" aria-pressed={name === layer}
           onClick={() => setLayer(name)}>{name}</button>)}
       </div>
-      <select aria-label="Publication format geometry" value={format}
+      <select className={field} aria-label="Publication format geometry" value={format}
         onChange={event => setFormat(event.target.value as Format)}>
         {Object.entries(formats).map(([key, spec]) =>
           <option key={key} value={key}>{spec.label}</option>)}

@@ -60,7 +60,7 @@ try {
     assert.equal(await page.locator('#publication').evaluate((el) => el.naturalWidth), 2400)
     await page.selectOption('#scale', '1')
     await ready()
-    await page.click('#inspector summary')
+    await page.getByRole('button', { name: 'Inspect PNG metadata' }).click()
     for (const format of ['banner', 'github', 'og']) {
       const t = performance.now()
       await page.selectOption('#format', format)

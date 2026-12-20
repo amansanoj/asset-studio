@@ -1,7 +1,4 @@
 .studio {
-  --line: color-mix(in srgb, var(--foreground) 14%, transparent);
-  --edge: color-mix(in srgb, var(--foreground) 38%, transparent);
-  --warn: var(--warning);
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
@@ -15,7 +12,8 @@
     '. preview';
   grid-template-rows: auto auto auto 1fr;
   gap: 18px clamp(20px, 3vw, 40px);
-  font: 500 14px/1.4 var(--font-body);
+  font-size: .875rem;
+  line-height: 1.4;
 }
 .studio [hidden] { display: none }
 
@@ -25,7 +23,7 @@
   grid-area: output;
   display: grid;
   gap: 10px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--color-fd-border);
   padding-top: 18px;
 }
 .studio .output-grid {
@@ -35,7 +33,7 @@
 }
 .studio .output-spec {
   font: 12px/1.4 var(--font-mono);
-  color: var(--muted-foreground);
+  color: var(--color-fd-muted-foreground);
   min-height: 17px;
 }
 .studio .preview {
@@ -62,7 +60,7 @@
 .studio .section-label { font-size: 16px; font-weight: 600 }
 .studio h3 { font-size: 16px }
 .studio svg { width: 16px; height: 16px; flex: none }
-.studio label { display: grid; gap: 6px; min-width: 0; font-size: 13px }
+.studio label { display: grid; gap: 6px; min-width: 0; font-size: .75rem; font-weight: 500 }
 .studio .label-row {
   display: flex;
   align-items: center;
@@ -71,57 +69,16 @@
 }
 .studio .badge {
   font: 500 11px/1 var(--font-mono);
-  color: var(--primary);
+  color: var(--color-fd-primary);
   padding: 2px 6px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  background: color-mix(in srgb, var(--color-fd-primary) 12%, transparent);
 }
-.studio :where(input:not([type=checkbox]), select, textarea) {
-  width: 100%;
-  min-width: 0;
-  background: var(--background);
-  color: var(--text);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  padding: 9px 12px;
-  min-height: 40px;
-  font: 400 14px/1.4 var(--font-body);
-}
-.studio :is(input, textarea)::placeholder { color: var(--muted-foreground) }
+.studio :is(input, textarea, select) { width: 100%; min-height: 36px }
 .studio textarea { resize: vertical; line-height: 1.5 }
-.studio select, .studio summary, .studio button { cursor: pointer }
-.studio button, .studio summary, .studio .file {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-.studio button { font-weight: 500; width: auto; white-space: nowrap; min-height: 38px }
-.studio button:disabled { cursor: default; opacity: .55 }
-.studio :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px }
-
-.studio .modes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--muted);
-  border-radius: var(--radius);
-  padding: 3px;
-}
-.studio .modes button {
-  border: 1px solid transparent;
-  color: var(--muted-foreground);
-  background: none;
-  min-height: 34px;
-  padding: 4px 10px;
-  border-radius: 5px;
-  font-size: 13px;
-}
-.studio .modes button[aria-pressed=true] {
-  color: var(--primary);
-  background: var(--background);
-  border-color: var(--line);
-}
-.studio .preview-modes { min-width: 164px }
+.studio :is(select, button):enabled { cursor: pointer }
+.studio .actions button { gap: .375rem; min-height: 36px; white-space: nowrap }
+.studio .file { display: flex; align-items: center }
 
 .studio .lookup { margin-top: 14px; display: grid; gap: 6px }
 .studio .combo { position: relative }
@@ -133,38 +90,39 @@
   z-index: 20;
   max-height: 280px;
   overflow-y: auto;
-  background: var(--background);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px color-mix(in srgb, #000 18%, transparent);
 }
 .studio .suggestion {
   display: grid;
   gap: 2px;
   width: 100%;
   text-align: left;
-  justify-content: flex-start;
-  white-space: normal;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   padding: 9px 12px;
   background: none;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--color-fd-border);
   border-radius: 0;
-  color: var(--text);
+  color: var(--color-fd-foreground);
   min-height: 0;
 }
 .studio .suggestion:last-child { border-bottom: 0 }
-.studio .suggestion:hover,
+.studio .suggestion:enabled:hover {
+  background: var(--color-fd-accent);
+  color: var(--color-fd-accent-foreground);
+}
 .studio .suggestion[aria-selected=true] {
-  background: var(--muted);
+  color: var(--color-fd-accent-foreground);
+  background: var(--color-fd-accent);
+  box-shadow: inset 2px 0 var(--color-fd-primary);
 }
 .studio .suggestion-title {
   font: 500 13px/1.3 var(--font-mono);
-  color: var(--foreground);
+  color: inherit;
 }
 .studio .suggestion-desc {
   font: 400 12px/1.35 var(--font-body);
-  color: var(--muted-foreground);
+  color: var(--color-fd-muted-foreground);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -172,25 +130,21 @@
 .studio .suggestion-meta {
   padding: 10px 12px;
   font-size: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-fd-muted-foreground);
 }
 .studio .suggestion-more {
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-  color: var(--primary);
+  text-align: center;
+  color: var(--color-fd-primary);
   font-size: 12px;
   min-height: 36px;
 }
 .studio .source-status {
   font-size: 12px;
-  color: var(--muted-foreground);
+  color: var(--color-fd-muted-foreground);
   min-height: 16px;
 }
-.studio .source-status.stale { color: var(--warn) }
-.studio .source-status.error { color: var(--destructive) }
+.studio .source-status.stale { color: var(--color-fd-warning) }
+.studio .source-status.error { color: var(--color-fd-error) }
 
 .studio .stage {
   aspect-ratio: 1200 / 630;
@@ -201,7 +155,7 @@
   gap: 10px;
   background: var(--color-fd-muted);
   border-radius: var(--radius);
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-fd-border);
   position: relative;
   overflow: hidden;
   padding: 0;
@@ -218,19 +172,19 @@
 .studio .stage.thumb img {
   max-width: 280px;
   height: auto;
-  outline: 1px solid var(--line);
+  outline: 1px solid var(--color-fd-border);
 }
 .studio #feedback {
   text-align: center;
   text-wrap: balance;
   padding: 8px 16px;
-  background: var(--background);
+  background: var(--color-fd-background);
   border-radius: var(--radius);
   max-width: 85%;
   font-size: 13px;
 }
 .studio #feedback:empty, .studio #notice:empty { display: none }
-.studio #feedback.error { color: var(--destructive) }
+.studio #feedback.error { color: var(--color-fd-error) }
 .studio .stage-actions {
   display: flex;
   align-items: center;
@@ -249,7 +203,7 @@
 }
 .studio .file {
   justify-content: flex-start;
-  color: var(--muted-foreground);
+  color: var(--color-fd-muted-foreground);
   font: 12px/1.5 var(--font-mono);
 }
 .studio .fit-warning {
@@ -257,7 +211,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--warn);
+  color: var(--color-fd-warning);
 }
 
 .studio .actions {
@@ -270,39 +224,22 @@
 }
 .studio .copy-group {
   display: flex;
-  align-items: center;
-  gap: 0;
+  align-items: stretch;
 }
 .studio .copy-group select {
   width: auto;
-  min-height: 38px;
-  padding: 6px 10px;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   border-right: 0;
-  font-size: 13px;
-  border-color: var(--edge);
+  position: relative;
 }
+.studio .copy-group :focus-visible { z-index: 1 }
 .studio .copy-group button {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
-  min-height: 38px;
   min-width: 96px;
 }
 
-.studio details {
-  margin-top: 20px;
-  border-block: 1px solid var(--line);
-}
-.studio summary {
-  list-style: none;
-  justify-content: flex-start;
-  min-height: 48px;
-  font-size: 13px;
-}
-.studio summary::-webkit-details-marker { display: none }
-.studio summary svg:last-child { margin-left: auto }
-.studio details[open] summary svg:last-child { transform: rotate(180deg) }
 .studio .inspector-bar { margin-bottom: 10px }
 .studio #metrics {
   display: grid;
@@ -311,13 +248,13 @@
   margin-block: 10px 22px;
 }
 .studio dl { margin: 0; min-width: 0 }
-.studio dt { margin-bottom: 6px; font-weight: 600; font-size: 13px }
-.studio dd { color: var(--muted-foreground); margin: 0; overflow-wrap: anywhere }
+.studio dt { margin-bottom: 6px; font-weight: 600; font-size: .75rem; font-weight: 500 }
+.studio dd { color: var(--color-fd-muted-foreground); margin: 0; overflow-wrap: anywhere }
 .studio :is(dd, pre) { font: 12px/1.7 var(--font-mono) }
 .studio pre {
   max-height: 340px;
   overflow: auto;
-  background: var(--muted);
+  background: var(--color-fd-muted);
   padding: 14px;
   border-radius: var(--radius);
   margin: 0 0 16px;
@@ -328,8 +265,8 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 10px 16px;
-  background: var(--foreground);
-  color: var(--background);
+  background: var(--color-fd-foreground);
+  color: var(--color-fd-background);
   border-radius: var(--radius);
   z-index: 30;
   width: max-content;
@@ -339,8 +276,7 @@
 
 .editor-width { container-type: inline-size; width: 100%; min-width: 0 }
 .studio .output-heading { display: flex; align-items: center; justify-content: space-between }
-.studio .stage { border-color: var(--edge) }
-.studio details a { color: var(--primary); text-decoration: underline }
+.studio #inspector a { color: var(--color-fd-primary); text-decoration: underline }
 .studio .source-status:empty { display: none }
 
 @container (width < 630px) {
@@ -373,31 +309,28 @@
   }
   .studio .fields { min-width: 0; gap: 10px }
   .studio textarea { height: 7.25rem }
-  .studio details { grid-area: inspector; margin-top: 4px }
+  .studio #inspector { grid-area: inspector; margin-top: 4px }
   .studio :is(input, textarea, select) { font-size: 16px }
   .studio .copy-group { display: grid; grid-template-columns: auto minmax(0, 1fr) }
-  .studio .copy-group select { min-height: 40px }
-  .studio .copy-group button { min-height: 40px }
+  .studio .copy-group button { min-height: 42px }
   .studio #download { width: 100%; min-height: 42px }
   .studio h2 { font-size: 18px }
   .studio .bar { gap: 4px; flex-wrap: wrap }
-  .studio .preview-modes button { padding-inline: 5px }
   .studio .stage:has(#feedback.error) { min-height: 160px }
-
 }
 
 .studio #publication:not([hidden]) + #feedback:not(:empty) {
   position: absolute;
   bottom: 10px;
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--color-fd-border);
 }
 .studio .stage.is-updating img {
   opacity: .72;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .studio button, .studio summary svg, .studio .stage img {
-    transition: background-color .14s, color .14s, transform .14s, opacity .14s;
+  .studio .stage img {
+    transition: opacity 150ms;
   }
 }
 
