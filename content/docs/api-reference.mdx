@@ -4,24 +4,14 @@ description: "Build public image URLs, check metadata and handle errors from the
 icon: Code
 ---
 
-## Endpoints
+## Request a PNG
 
-Use GET without credentials. HEAD returns the corresponding headers without a body. Successful image requests return 200 with image/png. Metadata and configuration return JSON.
-
-| Path | Response |
-| --- | --- |
-| /\{owner\}/\{repo\} | PNG using public GitHub data and optional overrides. |
-| /manual | PNG from explicit inputs. No GitHub request. |
-| /api/meta/\{owner\}/\{repo\} | Public owner, title, description and URL fields. |
-| /api/repos | Discover public repositories by `owner` or search `q` with `page` and `per_page`. |
-| /api/config | Supported formats, dimensions and query parameters. |
-
-<Card title="OpenAPI contract" description="Machine-readable image, metadata and discovery endpoints" href="/api/openapi.json" />
+Send a public `GET` request to `https://og.amansanoj.com`. No API key is required. A successful request returns `200` with `Content-Type: image/png`. Use `HEAD` to check the headers without downloading the file.
 
 <Tabs items={["Repository", "Manual"]}>
 <Tab value="Repository">
 ```sh
-curl --fail 'https://og.amansanoj.com/amansanoj/brand?format=banner' -o banner.png
+curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=banner' -o banner.png
 ```
 </Tab>
 <Tab value="Manual">
@@ -31,19 +21,42 @@ curl --fail 'https://og.amansanoj.com/manual?title=Field%20notes' -o cover.png
 </Tab>
 </Tabs>
 
-## Query parameters
+[Open the banner](/amansanoj/og-studio?format=banner) · [Open the manual image](/manual?title=Field%20notes) · [OpenAPI specification](/api/openapi.json)
+
+## Endpoints
+
+| Path | Response |
+| --- | --- |
+| `/{owner}/{repo}` | PNG using public GitHub data and optional overrides. |
+| `/manual` | PNG from explicit inputs. No GitHub request. |
+| `/api/meta/{owner}/{repo}` | Public owner, title, description and URL fields. |
+| `/api/repos` | Discover public repositories by `owner` or search `q` with `page` and `per_page`. |
+| `/api/config` | Supported formats, dimensions and query parameters. |
+
+Metadata, discovery and configuration return JSON. For discovery, supply an `owner` or a search string `q` of 2–100 characters. Use `page` (1–10, default 1) and `per_page` (1–30, default 20).
+
+```sh
+curl -f 'https://og.amansanoj.com/api/repos?owner=amansanoj&per_page=5'
+curl -f 'https://og.amansanoj.com/api/meta/amansanoj/og-studio'
+```
+
+## Image parameters
 
 Use each key once. Unknown keys, control characters and blank titles are rejected. Text limits count UTF-16 code units, so some emoji count twice. Scale changes the output dimensions while preserving layout. At scale 3 the largest canvas is 3840 × 1920.
 
 <ImageParameters />
 
-[Open example request](</amansanoj/brand?format=banner&title=Brand&scale=2>)
+[Open a 2× banner with a custom title](</amansanoj/brand?format=banner&title=Brand&scale=2>)
 
 ## Repository identifiers
 
 Use 1 to 39 ASCII letters, digits or internal single hyphens for an owner. Repository names accept up to 100 letters, digits, periods, underscores or hyphens. A single or double dot cannot be a name.
 
 Reserved owner paths include `api`, `assets`, `_astro` and `manual`. Use manual mode for names that conflict with site routes.
+
+## Caching and limits
+
+Browsers can reuse a PNG for one minute. The service caches renders for five minutes and can return stale metadata when GitHub limits requests. Check `X-OG-Cache` for cache status. Manual images bypass GitHub. Never put access tokens in an image URL.
 
 ## Errors and retries
 

@@ -6,9 +6,15 @@ icon: Sliders
 
 ## Read a public repository
 
-The generator uses the owner login, repository name, README H1, description and homepage. It only queries GitHub. The AS monogram stands alone in the upper-left corner with no text beside it. The title resolves in order: explicit `title` override, first meaningful README H1 (Markdown `# Heading`, Setext `===`, or HTML `<h1>...</h1>`, using text or image `alt` text), then the original repository name. Exact authored casing and punctuation are preserved. Embedded image URLs are never fetched. The homepage is displayed without its protocol prefix. The owner login is preserved internally for API requests and repository identification. A homepage is a printed label and never a source of remote artwork.
+In the [playground](/playground/), choose **GitHub**. Type `amansanoj/` to list an account’s public repositories, enter at least two characters to search, or paste a repository URL.
 
-In the Playground, type `owner/` (for example `amansanoj/`) to list public repositories for an account or organization, or type two or more characters to search. Selecting a result populates the fields without an extra request. Use **Refresh** to request updated metadata and README title explicitly.
+The description and website come from GitHub. The image displays the website without its protocol and never fetches it. To choose the title, OG Studio checks these sources in order.
+
+1. Your explicit `title` override.
+2. The first meaningful README heading, including image alt text.
+3. The repository name with its original spelling.
+
+Choose **Refresh** to request metadata again. The response may still come from cache. [Inspect the Brand metadata](/api/meta/amansanoj/brand) to see the resolved fields.
 
 ### Recommended README conventions
 
@@ -22,39 +28,35 @@ Both plain headings and banner image headings work:
 # ![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)
 ```
 
-HTML `<h1>` headings and `<img alt="...">` attributes are also supported. Headings inside fenced code blocks, indented code blocks, YAML frontmatter, or HTML comments are ignored.
-
-To check the underlying values before rendering, open the metadata endpoint. Private and missing repositories both return 404.
-
-[Open example request](</api/meta/amansanoj/brand>)
-
-## Text fitting and truncation
-
-The renderer preserves canonical display and body typography first. When a description exceeds the default line count, it adapts using controlled line counts and bounded size steps before truncating at a word boundary with an ellipsis. If any field is truncated, the Playground displays a notice before export and records `truncated: true` in the embedded PNG metadata.
-
-## Persistent playground state
-
-Working state (mode, selected repository, manual fields, overrides, format, scale, preview mode and copy format) is saved in `localStorage`. Shareable URL fragments take precedence over saved state, which takes precedence over defaults. **Reset** clears overrides in GitHub mode or restores the example values in Manual mode. No credentials are stored in browser storage.
+Setext headings underlined with `===`, HTML `<h1>` headings and `<img alt="...">` attributes are also supported. Headings inside fenced code blocks, indented code blocks, YAML frontmatter, or HTML comments are ignored.
 
 ## Replace or hide a field
 
 An explicit value wins over GitHub, then defaults fill any gaps. Omit a key to inherit its value. An empty optional field hides it. This request changes the title and removes the homepage while keeping the repository description.
 
-[Open example request](</amansanoj/brand?title=Design%20system&url=>)
+[See the title override](</amansanoj/brand?title=Design%20system&url=>)
 
 ## Generate without GitHub
 
 Use manual mode for unpublished projects or when you want consistent text between releases. Supply a title and include only the supporting fields you need. When you share a dynamic URL the inputs are public and may appear in caches and logs. Share the downloaded file to avoid sending the request.
 
-[Open example request](</manual?title=Field%20notes&description=A%20guide%20to%20local%20plants>)
+[Open the manual image](</manual?title=Field%20notes&description=A%20guide%20to%20local%20plants>)
 
 ## Encode values once
 
-Use URLSearchParams to keep plus signs and ampersands inside a value. An unescaped ampersand starts a new parameter.
+Use `URLSearchParams` to keep plus signs and ampersands inside a value. An unescaped ampersand starts a new parameter.
 
-```text
-const image = new URL('/manual', location.origin)
+```js
+const image = new URL('/manual', 'https://og.amansanoj.com')
 image.searchParams.set('title', 'C++ & Rust')
 image.searchParams.set('format', 'banner')
 console.log(image.href)
 ```
+
+## Text fitting and truncation
+
+OG Studio adjusts line breaks and type size before shortening long descriptions with an ellipsis. If any field is truncated, the playground displays a notice before export and records `truncated: true` in the embedded PNG metadata.
+
+## Resume a draft
+
+The playground remembers your content and output settings in this browser. A link with a draft in its URL fragment takes precedence. **Reset** clears overrides in GitHub mode or restores the example values in Manual mode. No credentials are stored in browser storage.

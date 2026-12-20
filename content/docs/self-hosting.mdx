@@ -32,13 +32,19 @@ Connect this repository in **Cloudflare Workers & Pages → Create application �
 | Node version | `24` |
 | Bun version | `1.4.5` |
 
-Cloudflare Workers Builds deploys the Worker and Static Assets directly from GitHub. GitHub Actions runs verification. Set `NODE_VERSION=24`, `BUN_VERSION=1.4.5` and `SKIP_DEPENDENCY_INSTALL=1` in the Workers Builds environment. The build command installs dependencies once from the lockfile. The existing Worker can retain its `og.amansanoj.com` custom domain. For a new Worker, add the hostname under **Settings → Domains & Routes**.
+Cloudflare Workers Builds deploys the Worker and Static Assets directly from GitHub. GitHub Actions runs verification. Set `NODE_VERSION=24`, `BUN_VERSION=1.4.5` and `SKIP_DEPENDENCY_INSTALL=1` in the Workers Builds environment. The build command installs dependencies once from the lockfile. Add your hostname under **Settings → Domains & Routes**.
 
-Check the playground, documentation, metadata and image routes at the assigned hostname before sharing it.
+Check the playground and documentation in a browser. Run these requests locally, then repeat them with your deployed hostname.
+
+```sh
+curl -f http://127.0.0.1:3000/api/config
+curl -f http://127.0.0.1:3000/api/meta/amansanoj/og-studio
+curl -f 'http://127.0.0.1:3000/manual?title=Ready' -o ready.png
+```
 
 ## Plan for cache misses
 
-Static pages and local edits avoid rendering on Workers. External image embeds require a server render on a cache miss. Local workerd measurements exceeded the Free plan’s 10 ms CPU budget. Plan for Workers Paid for reliable dynamic images. No subscription is activated by this project.
+Static pages and local edits avoid rendering on Workers. External image embeds require a server render on a cache miss. Local workerd measurements exceeded the Free plan’s 10 ms CPU budget. Plan for Workers Paid for reliable dynamic images. Check your plan before enabling public embeds.
 
 The isolate memory limit is 128 MB. Test your largest scale and monitor CPU and memory errors in Workers observability. Local process memory includes the emulator and cannot establish production isolate usage.
 
@@ -62,9 +68,9 @@ Each instance combines identical requests. It admits up to eight distinct GitHub
 
 ## Maintain the renderer
 
-The browser worker, Cloudflare Worker and build scripts share src/render.ts. Each initializes the same layout and rasterization modules once. Satori measures local fonts, Resvg rasterizes the SVG and the shared renderer writes PNG metadata. The inspector reads that PNG directly. Identical resolved inputs in the same runtime produce repeatable images. GitHub content can change independently.
+The browser worker, Cloudflare Worker and build scripts share `src/render.ts`. Each initializes the same layout and rasterization modules once. Satori measures local fonts, Resvg rasterizes the SVG and the shared renderer writes PNG metadata. The inspector reads that PNG directly. Identical resolved inputs in the same runtime produce repeatable images. GitHub content can change independently.
 
-When updating the brand, compare the upstream publication renderer with src/render.ts. Rebuild static images, inspect the diff and compare WASM results in Chromium and workerd. Monitor upstream rate limits and configure provider traffic limits for public deployments.
+When updating the brand, compare the upstream publication renderer with `src/render.ts`. Rebuild static images, inspect the diff and compare WASM results in Chromium and workerd. Monitor upstream rate limits and configure provider traffic limits for public deployments.
 
 ```sh
 bun run check

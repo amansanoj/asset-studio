@@ -79,6 +79,14 @@ function renderConstructionSpecimenMarkdown(): string {
 
 export function expandComponentsToMarkdown(raw: string): string {
   return raw
+    .replace(/^<Tab value="([^"]+)">$/gm, '**$1**\n')
+    .replace(/^<\/?(?:Tabs|Tab|Steps|Step)\b[^>]*>$/gm, '')
+    .replace(/^<Callout[^>]*title="([^"]+)"[^>]*>$/gm, '**$1**')
+    .replace(/^<\/Callout>$/gm, '')
+    .replace(/<Publications([^>]*)\/>/g, (_, attrs: string) =>
+      Object.entries(formats).filter(([key]) => !attrs.includes('overview') || key === 'banner')
+        .map(([key, f]) => `- [${f.label} (${f.width} × ${f.height})](${SITE_ORIGIN}/amansanoj/og-studio?format=${key})`).join('\n'))
+    .replace(/<ImageActions format="(\w+)"\s*\/>/g, '[Open live image](' + SITE_ORIGIN + '/amansanoj/og-studio?format=$1)')
     .replace(/<ImageParameters\s*\/>/g, () => renderImageParametersMarkdown())
     .replace(/<ConstructionSpecimen\b[^>]*\/>/g, () => renderConstructionSpecimenMarkdown())
     .replace(/<\/?Cards\s*>/g, '')

@@ -18,6 +18,7 @@ const outline = buttonVariants({ variant: 'outline' })
 const primary = buttonVariants({ variant: 'primary' })
 const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
 ---
+<div class="editor-width">
   <div class="studio">
     <section class="source">
       <div class="bar">
@@ -36,7 +37,7 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
         <button id="manual" type="button" aria-pressed="true"><PencilSimpleIcon size={16} aria-hidden="true" />Manual</button>
       </div>
       <div id="lookup" class="lookup" hidden>
-        <label for="repository">GitHub repository</label>
+        <label for="repository">Public repository</label>
         <div class="combo">
           <input
             id="repository"
@@ -47,7 +48,7 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
             aria-controls="suggestions"
             autocomplete="off"
             autocapitalize="none"
-            placeholder="owner/repo, owner/ or GitHub URL"
+            placeholder="Search or paste a GitHub URL"
             spellcheck="false"
             maxlength="250"
           />
@@ -60,20 +61,23 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
     <section class="fields" aria-label="Image content">
       <label>
         <span class="label-row">Title<span class="badge" data-override="title" hidden>Override</span></span>
-        <input id="title" maxlength={parameters.title.maxLength} autocomplete="off" required placeholder="Repository name" />
+        <input id="title" maxlength={parameters.title.maxLength} autocomplete="off" required placeholder="Project name" />
       </label>
       <label>
         <span class="label-row">Description<span class="badge" data-override="description" hidden>Override</span></span>
-        <textarea id="description" rows="3" maxlength={parameters.description.maxLength} placeholder="Optional"></textarea>
+        <textarea id="description" rows="4" maxlength={parameters.description.maxLength} placeholder="Optional"></textarea>
       </label>
       <label>
-        <span class="label-row">Website<span class="badge" data-override="url" hidden>Override</span></span>
+        <span class="label-row">Website label<span class="badge" data-override="url" hidden>Override</span></span>
         <input id="url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength={parameters.url.maxLength} placeholder="example.com" />
       </label>
     </section>
 
     <section class="output" aria-label="Output settings">
-      <h2 class="section-label">Output</h2>
+      <div class="output-heading">
+        <h2 class="section-label">Output</h2>
+        <div id="output-spec" class="output-spec" aria-live="polite"></div>
+      </div>
       <div class="output-grid">
         <label>Format<select id="format">
           {Object.entries(formats).map(([key, entry]) => (
@@ -84,7 +88,6 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
           {[1, 2, 3].map((s) => <option value={s}>{s}×</option>)}
         </select></label>
       </div>
-      <div id="output-spec" class="output-spec" aria-live="polite"></div>
     </section>
 
     <section class="preview">
@@ -115,6 +118,7 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
           <select id="copy-kind" aria-label="Copy format">
             <option value="url">URL</option>
             <option value="md">Markdown</option>
+            <option value="heading">README H1</option>
             <option value="html">HTML</option>
           </select>
           <button class={outline} id="copy-action" type="button" disabled>
@@ -127,14 +131,15 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
       </div>
       <details id="inspector">
         <summary>
-          <FrameCornersIcon size={16} aria-hidden="true" />Inspect metadata
+          <FrameCornersIcon size={16} aria-hidden="true" />Inspect PNG metadata
           <CaretDownIcon size={16} aria-hidden="true" />
         </summary>
         <div id="metrics"></div>
+        <a href="/design/">Explore the construction grid</a>
         <div class="bar inspector-bar">
           <h3>Embedded JSON</h3>
           <button class={ghost} data-copy="json" type="button" disabled>
-            <CopyIcon size={16} aria-hidden="true" />Copy JSON
+            <CopyIcon size={16} aria-hidden="true" /><span id="json-label">Copy JSON</span>
           </button>
         </div>
         <pre id="raw" tabindex="0"></pre>
@@ -144,6 +149,7 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
     <div id="notice" role="status" aria-live="polite"></div>
     <noscript>Enable JavaScript to use the playground. See the <a href="/quickstart/">documentation</a> for direct image URLs.</noscript>
   </div>
-  <script>
-    import '../editor'
-  </script>
+</div>
+<script>
+  import '../editor'
+</script>

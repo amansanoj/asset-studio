@@ -1,24 +1,22 @@
 ---
 title: "Publication design"
-description: "Read the construction of a PNG from its pixels and its embedded specification."
+description: "Explore how the grid, type and color adapt to each canvas."
 icon: Palette
 ---
 
 ## The 5∶3 grid
 
-Five eighths of the canvas hold the editorial content. The remaining three eighths hold the artwork. At `1200 × 630`, that gives text `750` pixels and the artwork `450` pixels. A `64`-pixel inset on each side leaves `622` pixels for each line.
-
-The spacing sequence starts at `8` and `16` pixels. Each subsequent step adds its two predecessors, giving `24`, `40`, `64` and `104`. The shorter README banner uses a reduced `48`-pixel vertical inset. Non-divisible canvas heights (`1200 × 400`, `1280 × 640`) round row boundaries to whole pixels during rasterization so adjacent regions share exact edges without seams.
+Imagine eight equal columns. Text gets five, artwork gets three. These neighboring Fibonacci numbers keep the same balance from a shallow README banner to a taller link preview.
 
 <ConstructionSpecimen client:load />
 
+Switch to **Safe area** to see where the text can sit. The AS monogram keeps its original 300∶167 proportions. The inset and the gap below the monogram come from a spacing sequence in which each step adds the previous two. The banner reduces the vertical inset to make room for the title.
+
 ## Color distribution
 
-The artwork uses three horizontal rows. A solid navy row sits above two equal neutral blocks. The bottom row splits light blue and gold in a 3∶2 ratio. At the base Open Graph size each row is `210` pixels high.
+Choose **Color** to isolate the two rows that carry color. Count the solid navy row as five units. The bottom row gives three units to light blue and two to gold. Together the blues account for <mark>eight of ten units</mark>. The two equal neutral blocks in the middle stay out of that calculation.
 
-Exclude neutral areas when computing the chromatic ratio. Navy, light blue and gold have relative areas of 5, 3 and 2. The two blues together occupy 80% of the colored artwork. Rounding to whole pixels can change that fraction slightly.
-
-[Explore the brand specification](https://brand.amansanoj.com)
+Switch to the banner and back to Open Graph. When the height does not divide evenly by three, the renderer rounds each shared boundary once. The rows meet without gaps.
 
 ## Type and fitting
 
@@ -28,7 +26,7 @@ Keep the most useful words first. Long text can end in an ellipsis. Unsupported 
 
 ## Inspect PNG metadata
 
-Open the inspector in the playground to check coordinates, title measurements and canonical colors. The PNG itself contains the construction data as JSON in its `Description` text chunk with `Software` set to `OG Studio`. Use the original download because image optimizers can strip ancillary chunks.
+Choose **Inspect PNG metadata** in the [playground](/playground/) to check coordinates, title measurements and canonical colors. The PNG itself contains the construction data as JSON in its `Description` text chunk with `Software` set to `OG Studio`. Use the original download because image optimizers can strip ancillary chunks.
 
 With ExifTool and jq installed, run this command against the saved file.
 

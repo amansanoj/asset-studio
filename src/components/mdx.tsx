@@ -1,3 +1,4 @@
+import { Publications, ImageActions } from './Publications'
 import type { ComponentProps } from 'react'
 import defaultMdxComponents from 'fumadocs-ui/mdx'
 import { DocsBody } from 'fumadocs-ui/layouts/spacious/page'
@@ -34,4 +35,6 @@ export default {
   Tabs,
   ImageParameters,
   ConstructionSpecimen,
+  Publications,
+  ImageActions,
 }

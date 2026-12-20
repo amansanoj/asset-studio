@@ -3,14 +3,14 @@
   "pages": [
     "---Getting started---",
     "index",
-    "quickstart",
     "playground",
+    "quickstart",
     "---Guides---",
-    "usage",
     "formats",
+    "usage",
+    "design",
     "---Reference---",
     "api-reference",
-    "design",
     "self-hosting"
   ]
 }

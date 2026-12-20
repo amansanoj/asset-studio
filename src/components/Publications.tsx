@@ -1,0 +1,46 @@
+import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
+import { buttonVariants } from 'fumadocs-ui/components/ui/button'
+import { formats, type Format } from '../schema'
+
+const keys = Object.keys(formats) as Format[]
+const widest = Math.max(...keys.map(key => formats[key].width))
+
+function ratio(width: number, height: number) {
+  let a = width, b = height
+  while (b) [a, b] = [b, a % b]
+  return width / a + '∶' + height / a
+}
+
+export function Publications({ overview = false }: { overview?: boolean }) {
+  return <div className="publications not-prose">
+    <div className={overview ? 'cover' : 'comparison'}>
+      {(overview ? ['banner'] as const : keys).map(key => {
+        const { label, width, height } = formats[key]
+        return <a key={key} href={'/amansanoj/og-studio?format=' + key}>
+          <span className="print">
+            <img src={'/specimen-' + key + '.png'} width={width} height={height}
+              style={{ width: overview ? '100%' : width / widest * 100 + '%' }}
+              alt={'Open live ' + label + ' for OG Studio'} />
+          </span>
+          <span>{label} <ArrowUpRightIcon aria-hidden /></span>
+          <small>{width} × {height} · {ratio(width, height)}</small>
+        </a>
+      })}
+    </div>
+    {overview && <div className="publication-links">
+      <a className={buttonVariants({ variant: 'primary' })} href="/playground/">Open playground</a>
+      <a href="/formats/">Compare formats</a>
+      <a href="/api-reference/">API reference</a>
+    </div>}
+  </div>
+}
+
+export function ImageActions({ format }: { format: Format }) {
+  const url = '/amansanoj/og-studio?format=' + format
+  return <div className="publication-links not-prose">
+    <a className={buttonVariants({ variant: 'outline' })} href={url} download={'og-studio-' + format + '.png'}>
+      <DownloadSimpleIcon aria-hidden /> Download PNG
+    </a>
+    <a href={url}>Open live image <ArrowUpRightIcon aria-hidden /></a>
+  </div>
+}

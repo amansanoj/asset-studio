@@ -4,7 +4,7 @@ import { source } from "../../source";
 
 export const prerender = true;
 
-const SELF_CLOSING_COMPONENT = /^<(?:ImageParameters|ConstructionSpecimen)\b[^>]*\/>$/;
+const SELF_CLOSING_COMPONENT = /^<(?:ImageParameters|ConstructionSpecimen|Publications|ImageActions)\b[^>]*\/>$/;
 const CARD_TAG = /^<Card\b([^>]*)\/>$/;
 const WRAPPER_TAG = /^<\/?(?:Cards|Steps|Step|Tabs|Tab|Callout)\b[^>]*>$/;
 

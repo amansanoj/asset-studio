@@ -3,35 +3,22 @@ title: Overview
 description: Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.
 icon: BookOpen
 ---
+<Publications overview />
 
-![OG Studio Open Graph publication image](/specimen-og.png)
+## From repository to banner
 
-OG Studio builds deterministic publication images using the canonical [Aman Sanoj brand system](https://brand.amansanoj.com/) for its monogram, typography, colors and mathematical geometry.
-
-## Quick start
-
-Replace `github.com` in a public repository URL with `og.amansanoj.com`. The image endpoint retrieves public repository metadata and returns a PNG.
+Replace `github.com` with `og.amansanoj.com` in a public repository URL. Add `?format=banner` for a README header like the one above.
 
 ```text
 https://og.amansanoj.com/amansanoj/og-studio?format=banner
 ```
 
-Open the [Playground](/playground/) to pick a public repository, edit titles or start with custom text.
+OG Studio takes the title from the first README heading and fills in the repository description and homepage. [Override any field](/usage/) or [start with your own text](/quickstart/).
 
-## How rendering works
+## Live link or file?
 
-- **Playground:** Renders directly in a browser Web Worker using local fonts and WebAssembly. Manual edits and downloads do not call the image rendering API and continue working offline after the first render loads.
-- **Public API:** Generates deterministic PNGs on Cloudflare Workers for externally embeddable README banners, Open Graph metadata tags and direct downloads.
+**Embed a URL** in a README or a page’s Open Graph tags. The image follows changes to GitHub after caches refresh.
 
-## Publication formats
+**Download a PNG** for a fixed design or a GitHub social preview. Once the first preview loads, you can edit and download manual images offline in the same tab.
 
-| Format | Dimensions | Use |
-| --- | --- | --- |
-| Open Graph | `1200 × 630` | Social links and page metadata |
-| README banner | `1200 × 400` | Repository README header |
-| GitHub social preview | `1280 × 640` | Static image uploaded in repository settings |
-
-<Cards>
-<Card title="Quick start" description="Generate and publish your first image" href="/quickstart/" />
-<Card title="API reference" description="Use PNG, metadata and discovery endpoints" href="/api-reference/" />
-</Cards>
+[See how the image fits a 5∶3 grid](/design/)

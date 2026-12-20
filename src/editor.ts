@@ -72,6 +72,7 @@ let renderedFormat: Format | null = null
 let renderedKey = ''
 let noticeTimer: number
 let copyTimer: number
+let jsonTimer: number
 
 // In-session discovery cache so backspacing and revisiting owners costs zero extra calls.
 const discoveryCache = new Map<string, { payload: DiscoverPayload; stale: boolean }>()
@@ -84,7 +85,7 @@ let suggestionQuery = ''
 function updateOutputSpec() {
   const f = formats[format.value as Format] ?? formats.og
   const s = Number(scale.value) || 1
-  outputSpec.textContent = `${Math.round(f.width * s)} × ${Math.round(f.height * s)} px · PNG`
+  outputSpec.textContent = `${Math.round(f.width * s)} × ${Math.round(f.height * s)} px`
   stage.classList.toggle('format-banner', format.value === 'banner')
   stage.classList.toggle('format-github', format.value === 'github')
 }
@@ -399,7 +400,7 @@ function restore() {
         repo.value = typeof state.repo === 'string' ? state.repo : ''
         format.value = Object.hasOwn(formats, state.format ?? '') ? state.format : 'og'
         scale.value = /^[123]$/.test(String(state.scale ?? '')) ? String(state.scale) : '1'
-        if (state.copyKind && ['url', 'md', 'html'].includes(state.copyKind)) {
+        if (state.copyKind && ['url', 'md', 'heading', 'html'].includes(state.copyKind)) {
           copyKind.value = state.copyKind
         }
         Object.assign(manual, example)
@@ -457,6 +458,16 @@ function currentImageURL(): string | null {
   return target.href
 }
 
+function clearPreview() {
+  photo.hidden = true
+  renderedFormat = null
+  renderedKey = ''
+  get('file').textContent = ''
+  fitWarning.hidden = true
+  raw.textContent = ''
+  get('metrics').replaceChildren()
+}
+
 function schedule(delay = 0) {
   window.clearTimeout(timer)
   active?.abort()
@@ -475,15 +486,7 @@ function schedule(delay = 0) {
     ? 'Looking up repository…'
     : sameFormatVisible ? 'Updating…' : 'Rendering image…'
   stage.classList.toggle('is-updating', sameFormatVisible)
-  if (!sameFormatVisible) {
-    photo.hidden = true
-    renderedFormat = null
-    renderedKey = ''
-    get('file').textContent = ''
-    fitWarning.hidden = true
-    raw.textContent = ''
-    get('metrics').replaceChildren()
-  }
+  if (!sameFormatVisible) clearPreview()
   stageActions.hidden = true
   retryBtn.hidden = true
   switchManualBtn.hidden = true
@@ -491,9 +494,7 @@ function schedule(delay = 0) {
     update(controller.signal).catch((error) => {
       if (controller.signal.aborted) return
       stage.classList.remove('is-updating')
-      photo.hidden = true
-      renderedFormat = null
-      renderedKey = ''
+      clearPreview()
       enableExport(false)
       status.classList.add('error')
       status.textContent = error instanceof TypeError
@@ -520,9 +521,7 @@ async function update(signal: AbortSignal) {
   if (github) {
     if (!name) {
       stage.classList.remove('is-updating')
-      photo.hidden = true
-      renderedFormat = null
-      renderedKey = ''
+      clearPreview()
       enableCopy(false)
       status.textContent = repo.value.trim().endsWith('/')
         ? 'Select a repository from the list.'
@@ -550,9 +549,7 @@ async function update(signal: AbortSignal) {
   }
   if (!input('title').value.trim()) {
     stage.classList.remove('is-updating')
-    photo.hidden = true
-    renderedFormat = null
-    renderedKey = ''
+    clearPreview()
     enableCopy(false)
     status.textContent = 'Enter a title to render the image.'
     return
@@ -585,7 +582,12 @@ async function update(signal: AbortSignal) {
   // Decode offscreen so the swap is atomic with zero blank frame flash.
   const loader = new Image()
   loader.src = nextObjectURL
-  await loader.decode().catch(() => {})
+  try {
+    await loader.decode()
+  } catch {
+    URL.revokeObjectURL(nextObjectURL)
+    throw new Error('Could not display the PNG. Try rendering again.')
+  }
   if (signal.aborted) {
     URL.revokeObjectURL(nextObjectURL)
     return
@@ -788,26 +790,27 @@ get('download').onclick = () => {
 }
 
 async function copySelected(kind: string) {
-  const alt = input('title').value.replace(/[^\p{L}\p{N} ._-]/gu, '')
+  const alt = input('title').value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  const markdown = '![' + alt.replace(/[\\[\]]/g, '\\$&') + '](' + imageURL + ')'
   const choices: Record<string, string> = {
     url: imageURL,
-    md: '![' + alt + '](' + imageURL + ')',
-    html: '<img src="' + imageURL.replaceAll('&', '&amp;') + '" alt="' + alt + '">',
+    md: markdown,
+    heading: '# ' + markdown,
+    html: '<img src="' + imageURL.replaceAll('&', '&amp;') + '" alt="' + alt.replaceAll('"', '&quot;') + '">',
     json: raw.textContent || '',
   }
   try {
     await navigator.clipboard.writeText(choices[kind] ?? '')
-    if (kind !== 'json') {
+    showNotice(kind === 'json' ? 'Copied PNG metadata' : 'Copied ' + copyKind.selectedOptions[0]!.text)
+    if (kind === 'json') {
+      const label = get('json-label')
+      label.textContent = 'Copied'
+      window.clearTimeout(jsonTimer)
+      jsonTimer = window.setTimeout(() => { label.textContent = 'Copy JSON' }, 1800)
+    } else {
       copyLabel.textContent = 'Copied'
       window.clearTimeout(copyTimer)
       copyTimer = window.setTimeout(() => { copyLabel.textContent = 'Copy' }, 1800)
-    } else if (jsonCopyBtn) {
-      const original = jsonCopyBtn.lastChild?.textContent ?? 'Copy JSON'
-      if (jsonCopyBtn.lastChild) jsonCopyBtn.lastChild.textContent = 'Copied'
-      window.clearTimeout(copyTimer)
-      copyTimer = window.setTimeout(() => {
-        if (jsonCopyBtn.lastChild) jsonCopyBtn.lastChild.textContent = original
-      }, 1800)
     }
   } catch {
     showNotice('Allow clipboard access to copy.')

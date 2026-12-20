@@ -7,7 +7,7 @@
   margin: 0 auto;
   padding: 12px 0 24px;
   display: grid;
-  grid-template-columns: minmax(250px, 31%) minmax(0, 1fr);
+  grid-template-columns: minmax(270px, 31%) minmax(0, 1fr);
   grid-template-areas:
     'source preview'
     'fields preview'
@@ -43,7 +43,7 @@
   min-width: 0;
   align-self: start;
   position: sticky;
-  top: 24px;
+  top: 4rem;
 }
 .studio .bar {
   display: flex;
@@ -337,17 +337,23 @@
   font-size: 13px;
 }
 
-@media (max-width: 1024px) {
+.editor-width { container-type: inline-size; width: 100%; min-width: 0 }
+.studio .output-heading { display: flex; align-items: center; justify-content: space-between }
+.studio .stage { border-color: var(--edge) }
+.studio details a { color: var(--primary); text-decoration: underline }
+.studio .source-status:empty { display: none }
+
+@container (width < 630px) {
   .studio {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'source'
+      'fields'
       'output'
       'previewbar'
       'stage'
       'metabar'
       'actions'
-      'fields'
       'inspector';
     grid-template-rows: auto;
     padding: 8px 0 20px;
@@ -365,14 +371,19 @@
     grid-template-columns: 1fr;
     gap: 10px;
   }
-  .studio .fields { min-width: 0; padding-top: 6px }
+  .studio .fields { min-width: 0; gap: 10px }
+  .studio textarea { height: 7.25rem }
   .studio details { grid-area: inspector; margin-top: 4px }
   .studio :is(input, textarea, select) { font-size: 16px }
   .studio .copy-group { display: grid; grid-template-columns: auto minmax(0, 1fr) }
   .studio .copy-group select { min-height: 40px }
   .studio .copy-group button { min-height: 40px }
   .studio #download { width: 100%; min-height: 42px }
-  .studio h2 { font-size: 20px }
+  .studio h2 { font-size: 18px }
+  .studio .bar { gap: 4px; flex-wrap: wrap }
+  .studio .preview-modes button { padding-inline: 5px }
+  .studio .stage:has(#feedback.error) { min-height: 160px }
+
 }
 
 .studio #publication:not([hidden]) + #feedback:not(:empty) {
@@ -388,4 +399,12 @@
   .studio button, .studio summary svg, .studio .stage img {
     transition: background-color .14s, color .14s, transform .14s, opacity .14s;
   }
+}
+
+@container (630px <= width < 790px) {
+  .studio { grid-template-columns: 250px minmax(0, 1fr); column-gap: 20px }
+  .studio .actions { display: grid; grid-template-columns: 1fr }
+  .studio .copy-group select { flex: 1 }
+  .studio textarea { field-sizing: content; min-height: 7rem }
+  .studio .bar { gap: 4px; flex-wrap: wrap }
 }

@@ -1,3 +1,4 @@
+import navigation from "../content/docs/meta.json" with { type: "json" };
 import {
   DEFAULT_OG_IMAGE_PATH,
   LLMS_INDEX_URL,
@@ -26,21 +27,18 @@ export {
   SITE_URL,
 };
 
-const DOC_SECTIONS = [
-  ...["quickstart", "playground"].map((slug) => ({ slug, title: "Getting started" })),
-  ...["usage", "formats"].map((slug) => ({ slug, title: "Guides" })),
-  ...["api-reference", "design", "self-hosting"].map((slug) => ({ slug, title: "Reference" })),
-];
+const SECTION_TITLE_MAP = new Map<string, string>();
+let section = "";
+for (const item of navigation.pages) {
+  if (item.startsWith("---")) section = item.slice(3, -3);
+  else SECTION_TITLE_MAP.set(item, section);
+}
 
 /** Homepage artwork represents the entire product, not just the page title. */
 export const HOME_METADATA = {
   ogImageTitle: "OG Studio",
   ogImageSubtitle: undefined as string | undefined,
 } as const;
-
-const SECTION_TITLE_MAP = new Map<string, string>(
-  DOC_SECTIONS.map((s) => [s.slug, s.title]),
-);
 
 export interface PageSeoInput {
   title: string;
@@ -70,8 +68,7 @@ export interface PageSeo {
 }
 
 export function resolveSectionTitle(slugs: string[]): string | undefined {
-  if (slugs.length === 0) return "Getting started";
-  return SECTION_TITLE_MAP.get(slugs[0]!);
+  return SECTION_TITLE_MAP.get(slugs[0] ?? "index");
 }
 
 export function buildPageSeo(input: PageSeoInput): PageSeo {

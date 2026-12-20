@@ -115,7 +115,7 @@ assert(read('favicon.svg') === readFileSync('node_modules/@amansanoj/brand/asset
 
 const searchRaw = read('api/search.json')
 assert(searchRaw.includes('Quick start'))
-for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen', '<Callout', '<Steps', '<Tabs']) {
+for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen', '<Publications', '<ImageActions', '<Callout', '<Steps', '<Tabs']) {
   assert(!searchRaw.includes(rawSyntax), `Raw MDX component syntax ${rawSyntax} leaked into search.json`)
 }
 
@@ -126,7 +126,7 @@ assert(llmsTxt.includes(origin + '/api-reference.md'))
 assert(!llmsTxt.includes('/llms.mdx/'))
 
 const llmsFull = read('llms-full.txt')
-for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen']) {
+for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen', '<Publications', '<ImageActions']) {
   assert(!llmsFull.includes(rawSyntax), `Unexpanded ${rawSyntax} in llms-full.txt`)
 }
 assert(read('api-reference.md').startsWith('# API reference'))

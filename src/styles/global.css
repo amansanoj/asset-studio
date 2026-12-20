@@ -192,3 +192,91 @@ table th code {
     transition-duration: 0.01ms !important;
   }
 }
+
+.publications {
+  container-type: inline-size;
+  margin-block: 1.5rem;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.publications :is(.comparison, .cover) a {
+  display: grid;
+  gap: .25rem;
+  font: 600 1rem/1.3 var(--font-display);
+  color: var(--text);
+  text-decoration: none;
+}
+.publications .print {
+  display: flex;
+  align-items: center;
+  margin-bottom: .5rem;
+}
+.comparison .print { width: 100%; min-width: 0; aspect-ratio: 2 }
+.print img {
+  height: auto;
+  outline: 1px solid color-mix(in srgb, var(--text) 32%, transparent);
+  outline-offset: -1px;
+}
+.publications a:hover img { outline: 2px solid var(--primary) }
+.publications small {
+  font: 400 .8125rem/1.5 var(--font-mono);
+  color: var(--color-fd-muted-foreground);
+}
+.cover a { grid-template-columns: 1fr auto }
+.cover .print { grid-column: 1 / -1 }
+.publication-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  margin-top: 1rem;
+  font-size: .875rem;
+  font-weight: 500;
+}
+.publication-links a:not([class]) { color: var(--primary); text-decoration: underline }
+.publications svg, .publication-links svg { display: inline; width: 1em; height: 1em }
+@container (width < 610px) {
+  .comparison { grid-template-columns: 1fr }
+  .publications .comparison a { grid-template-columns: 38% minmax(0,1fr); column-gap: .875rem; align-content: center }
+  .comparison .print { grid-row: span 2; margin: 0 }
+  .comparison small { font-size: .75rem }
+  .comparison span + span { align-self: end }
+  .cover a { grid-template-columns: 1fr }
+}
+
+.blueprint { margin-block: 1.5rem }
+.blueprint-tools, .blueprint-tools [role=group] {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+.blueprint-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: 1rem;
+  font-size: .875rem;
+}
+.blueprint-tools :is(button,select) {
+  padding: .45rem .75rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  background: var(--background);
+}
+.blueprint-tools select { border: 1px solid var(--color-fd-border) }
+.blueprint-tools button:hover { background: var(--color-fd-muted) }
+.blueprint-tools [aria-pressed=true] {
+  background: var(--primary);
+  color: var(--color-fd-primary-foreground);
+}
+.blueprint svg { width: 100%; outline: 1px solid var(--color-fd-border) }
+.blueprint figcaption { margin-top: .75rem; font-size: .9375rem }
+.blueprint strong { color: var(--color-fd-idea); font-variant-numeric: tabular-nums }
+.measure { display: grid; font: .8125rem/1.5 var(--font-mono); margin-bottom: .75rem }
+.measure span { border-top: 3px solid var(--primary); padding-top: .375rem }
+.measure span + span { border-color: var(--secondary); text-align: right }
+.shares { background: var(--secondary); margin-bottom: .625rem }
+.shares span { display: block; height: .625rem; background: var(--primary) }
