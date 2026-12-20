@@ -8,6 +8,7 @@ import {
   CursorClickIcon,
   ImageIcon,
   PaletteIcon,
+  RocketLaunchIcon,
   TerminalWindowIcon,
   SlidersHorizontalIcon,
 } from '@phosphor-icons/react'
@@ -21,6 +22,7 @@ const icons = {
   CursorClick: CursorClickIcon,
   Image: ImageIcon,
   Palette: PaletteIcon,
+  RocketLaunch: RocketLaunchIcon,
   TerminalWindow: TerminalWindowIcon,
   Sliders: SlidersHorizontalIcon,
 }
