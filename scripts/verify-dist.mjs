@@ -153,7 +153,7 @@ assert(!read('api-reference.md').includes('<ImageParameters'))
 assert(!read('design.md').includes('<ConstructionSpecimen'))
 
 // Verify retired product names are absent from generated HTML, Markdown, JSON and text artifacts.
-const retiredPattern = /repo[-_ ]og|repo-og-generator|aman sanoj repo|aman sanoj og studio|aman sanoj asset studio|\bog[-_ ]studio\b|og_studio_prod/i
+const retiredPattern = /repo[-_ ]og|repo-og-generator|aman sanoj repo|aman sanoj og studio|aman sanoj asset studio|\bog[-_ ]studio\b|og_studio_prod|og\.amansanoj\.com/i
 for (const rel of ['llms.txt', 'llms-full.txt', 'api/search.json', 'api/openapi.json', '404.html']) {
   assert(!retiredPattern.test(read(rel)), `Retired identifier leaked into ${rel}`)
 }

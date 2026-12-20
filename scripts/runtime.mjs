@@ -72,10 +72,6 @@ try {
   const iconBuf = Buffer.from(await iconPng.arrayBuffer())
   assert.equal(iconBuf.readUInt32BE(16), 512)
   assert.equal(iconBuf.readUInt32BE(20), 512)
-  // Verify legacy og.amansanoj.com alias produces identical bytes via shared Cache API
-  const legacyPng = await get('/manual?format=icon&title=Asset%20Studio&size=512', 'https://og.amansanoj.com')
-  assert.equal(legacyPng.status, 200)
-  assert(Buffer.from(await legacyPng.arrayBuffer()).equals(iconBuf))
   const iconSvg = await get('/manual?format=icon&title=Asset%20Studio&output=svg&theme=light')
   assert.equal(iconSvg.status, 200)
   assert.equal(iconSvg.headers.get('content-type'), 'image/svg+xml; charset=utf-8')

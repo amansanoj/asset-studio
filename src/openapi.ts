@@ -45,10 +45,7 @@ export const openapi = {
     description: 'Generate publication images and application icons using the Aman Sanoj design system.',
     version: 'current',
   },
-  servers: [
-    { url: 'https://studio.amansanoj.com', description: 'Production origin' },
-    { url: 'https://og.amansanoj.com', description: 'Compatibility alias' },
-  ],
+  servers: [{ url: 'https://studio.amansanoj.com' }],
   paths: {
     '/{owner}/{repo}': { get: { summary: 'Render a repository publication image or application icon', parameters: [...identifier, ...imageParameters], responses: { 200: image, ...errors } } },
     '/manual': { get: {

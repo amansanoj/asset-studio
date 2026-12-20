@@ -269,11 +269,6 @@ describe("Application icon system (Editorial Signature Grid 1:2:2)", () => {
     expect(svgRes.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
     expect(await svgRes.text()).toContain('viewBox="0 0 1024 1024"');
 
-    // Legacy og.amansanoj.com entry point returns identical SVG bytes
-    const legacySvgRes = await handler(new Request("https://og.amansanoj.com/amansanoj/asset-studio?format=icon&output=svg"));
-    expect(legacySvgRes.status).toBe(200);
-    expect(await legacySvgRes.text()).toContain('viewBox="0 0 1024 1024"');
-
     const maskRes = await handler(new Request("https://studio.amansanoj.com/manual?format=icon&title=Brand&variant=maskable&theme=light"));
     expect(maskRes.status).toBe(200);
     expect(maskRes.headers.get("content-type")).toBe("image/png");

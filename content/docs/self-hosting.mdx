@@ -32,9 +32,7 @@ Connect this repository in **Cloudflare Workers & Pages → Create application �
 | Node version | `24` |
 | Bun version | `1.4.5` |
 
-Cloudflare Workers Builds deploys the Worker and Static Assets directly from GitHub. GitHub Actions runs verification. Set `NODE_VERSION=24`, `BUN_VERSION=1.4.5` and `SKIP_DEPENDENCY_INSTALL=1` in the Workers Builds environment. The build command installs dependencies once from the lockfile. Add `studio.amansanoj.com` as the primary custom domain under **Settings → Domains & Routes**.
-
-To preserve legacy README banners and external links, keep `og.amansanoj.com` assigned to the same `asset-studio` Worker as a direct custom-domain alias rather than a redirect. Direct aliasing avoids cross-host redirect failures in image proxies (such as GitHub camo), removes an extra DNS/TLS hop, and shares the same Cache API entries while `<link rel="canonical">` keeps search engines pointed at `studio.amansanoj.com`.
+Cloudflare Workers Builds deploys the Worker and Static Assets directly from GitHub. GitHub Actions runs verification. Set `NODE_VERSION=24`, `BUN_VERSION=1.4.5` and `SKIP_DEPENDENCY_INSTALL=1` in the Workers Builds environment. The build command installs dependencies once from the lockfile. Add `studio.amansanoj.com` as the custom domain under **Settings → Domains & Routes**.
 
 Check the playground and documentation in a browser. Run these requests locally, then repeat them with your deployed hostname.
 
