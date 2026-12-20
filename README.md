@@ -1,6 +1,6 @@
 # ![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)
 
-Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content. The [Aman Sanoj brand system](https://brand.amansanoj.com/) supplies the colors, monogram and publication geometry.
+Generate Open Graph images, README banners, GitHub social previews and application icons from public repositories or custom content. The [Aman Sanoj brand system](https://brand.amansanoj.com/) supplies the colors, monogram, Editorial Signature Grid and publication geometry.
 
 [Playground](https://og.amansanoj.com/playground/) · [Overview](https://og.amansanoj.com/) · [API reference](https://og.amansanoj.com/api-reference/)
 
@@ -16,11 +16,12 @@ Replace `github.com` in a public repository URL with `og.amansanoj.com`. For exa
 ![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)
 ```
 
-| Format | Pixels at 1× | Example |
+| Format | Dimensions | Example |
 | --- | --- | --- |
 | Open Graph | 1200 × 630 | [Repository](https://og.amansanoj.com/amansanoj/og-studio) |
 | README banner | 1200 × 400 | [Custom title](https://og.amansanoj.com/amansanoj/og-studio?format=banner&title=OG%20Studio) |
 | GitHub social preview | 1280 × 640 | [Downloadable PNG](https://og.amansanoj.com/amansanoj/og-studio?format=github) |
+| Application icon | 1024 × 1024 (`512`, `192`, `180`, SVG) | [Dark PNG](https://og.amansanoj.com/amansanoj/og-studio?format=icon) · [SVG](https://og.amansanoj.com/amansanoj/og-studio?format=icon&output=svg) |
 
 Download the GitHub PNG and upload it in **Repository Settings → General → Social preview**. GitHub stores a static image. Upload a new one when the content changes.
 

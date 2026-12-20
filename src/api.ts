@@ -1,7 +1,7 @@
-import { formats, parameters, reserved, validIdentifier, validOwner, controls, parseOptions } from './schema.js'
+import { formats, iconOutputs, iconSizes, iconThemes, iconVariants, parameters, reserved, validIdentifier, validOwner, controls, parseOptions } from './schema.js'
 import { extractReadmeTitle } from './readme.js'
 
-import type { RenderInput as Image } from './render.js'
+import type { AnyRenderInput as Image } from './render.js'
 
 type Text = { owner: string; title: string; description: string; url: string }
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>
@@ -596,6 +596,9 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
 
   function image(input: Image) {
     const key = JSON.stringify(input)
+    const contentType = input.format === 'icon' && input.output === 'svg'
+      ? 'image/svg+xml; charset=utf-8'
+      : 'image/png'
     const cached = images.get(key)
     if (cached) {
       images.delete(key)
@@ -603,20 +606,51 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
       return cached
     }
     return getImage(key, async () => {
-      const hit = await cacheGet<Uint8Array>('png:' + key, async (r) => new Uint8Array(await r.arrayBuffer()))
-      const png = hit ?? await render(input)
+      const hit = await cacheGet<Uint8Array>('asset:' + key, async (r) => new Uint8Array(await r.arrayBuffer()))
+      const data = hit ?? await render(input)
       if (!hit) {
-        await cachePut('png:' + key, new Response(new Uint8Array(png)), ttl)
+        await cachePut('asset:' + key, new Response(new Uint8Array(data), { headers: { 'Content-Type': contentType } }), ttl)
       }
-      images.set(key, png)
-      bytes += png.byteLength
+      images.set(key, data)
+      bytes += data.byteLength
       while (images.size > 64 || bytes > 4 * 1024 ** 2) {
-        const [oldest, data] = images.entries().next().value!
+        const [oldest, oldestData] = images.entries().next().value!
         images.delete(oldest)
-        bytes -= data.byteLength
+        bytes -= oldestData.byteLength
       }
-      return png
+      return data
     })
+  }
+
+  function buildRenderInput(options: ReturnType<typeof parseOptions>, defaults?: { title: string; description: string; url: string }): Image {
+    if (options.format === 'icon') {
+      const title = options.title ?? defaults?.title ?? ''
+      if (!title) throw invalid('A title is required.')
+      if (title.length > 64) throw invalid('Invalid title.')
+      return {
+        format: 'icon',
+        title,
+        theme: options.theme,
+        variant: options.variant,
+        output: options.output,
+        size: options.size,
+      }
+    }
+    const title = options.title ?? defaults?.title ?? ''
+    if (!title) throw invalid('A title is required.')
+    return {
+      title,
+      description: options.description ?? defaults?.description ?? '',
+      url: options.url ?? defaults?.url ?? '',
+      format: options.format,
+      scale: options.scale,
+    }
+  }
+
+  function assetContentType(input: Image) {
+    return input.format === 'icon' && input.output === 'svg'
+      ? 'image/svg+xml; charset=utf-8'
+      : 'image/png'
   }
 
   async function respond(request: Request) {
@@ -634,7 +668,11 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
     } catch { throw invalid() }
     const [first, second] = path
     if (first === 'api' && second === 'config' && path.length === 2) {
-      return Response.json({ formats, parameters }, { headers: headers(3600) })
+      return Response.json({
+        formats,
+        parameters,
+        iconOptions: { themes: iconThemes, variants: iconVariants, outputs: iconOutputs, sizes: iconSizes },
+      }, { headers: headers(3600) })
     }
     if (first === 'api' && second === 'repos' && path.length === 2) {
       const result = await discover(searchParams)
@@ -653,14 +691,13 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
       let options
       try { options = parseOptions(searchParams) }
       catch (error) { throw invalid((error as Error).message) }
-      const input: Image = { title: '', description: '', url: '', ...options }
-      if (!input.title) throw invalid('A title is required.')
-      const png = await image(input)
-      return new Response(new Uint8Array(png), {
+      const input = buildRenderInput(options)
+      const data = await image(input)
+      return new Response(new Uint8Array(data), {
         headers: {
           ...headers(ttl),
-          'Content-Type': 'image/png',
-          'Content-Length': String(png.byteLength),
+          'Content-Type': assetContentType(input),
+          'Content-Length': String(data.byteLength),
         },
       })
     }
@@ -671,19 +708,13 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
     try { options = parseOptions(searchParams) }
     catch (error) { throw invalid((error as Error).message) }
     const fetched = await metadata(first, second)
-    const input: Image = {
-      title: fetched.value.title,
-      description: fetched.value.description,
-      url: fetched.value.url,
-      ...options,
-    }
-    if (!input.title) throw invalid('A title is required.')
-    const png = await image(input)
-    return new Response(new Uint8Array(png), {
+    const input = buildRenderInput(options, fetched.value)
+    const data = await image(input)
+    return new Response(new Uint8Array(data), {
       headers: {
         ...headers(ttl, fetched.status, fetched.staleReason),
-        'Content-Type': 'image/png',
-        'Content-Length': String(png.byteLength),
+        'Content-Type': assetContentType(input),
+        'Content-Length': String(data.byteLength),
       },
     })
   }

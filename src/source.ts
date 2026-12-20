@@ -9,10 +9,11 @@ import {
   ImageIcon,
   PaletteIcon,
   RocketLaunchIcon,
+  SquaresFourIcon,
   TerminalWindowIcon,
   SlidersHorizontalIcon,
 } from '@phosphor-icons/react'
-import { formats, parameters, type Format } from './schema'
+import { formats, parameters, type PublicationFormat } from './schema'
 import { OG_CONFIG, computeArtwork, formatPaddingY, round } from './geometry'
 import { SITE_ORIGIN } from './seo-constants'
 
@@ -23,6 +24,7 @@ const icons = {
   Image: ImageIcon,
   Palette: PaletteIcon,
   RocketLaunch: RocketLaunchIcon,
+  SquaresFour: SquaresFourIcon,
   TerminalWindow: TerminalWindowIcon,
   Sliders: SlidersHorizontalIcon,
 }
@@ -61,7 +63,7 @@ function renderConstructionSpecimenMarkdown(): string {
     '| Format | Canvas | Editorial / Artwork | Safe inset (X / Y) | Rows (px) | Primary / Secondary | Geometry |',
     '| --- | --- | --- | --- | --- | --- | --- |',
   ]
-  for (const key of Object.keys(formats) as Format[]) {
+  for (const key of ['og', 'banner', 'github'] as PublicationFormat[]) {
     const spec = formats[key]
     const art = computeArtwork(spec.width, spec.height)
     const padY = formatPaddingY(key)
@@ -140,6 +142,21 @@ export async function renderPageMarkdown(
   const desc = page.data.description ? `\n\n${page.data.description}` : ''
   const urlPath = page.url.endsWith('/') ? page.url : `${page.url}/`
   return `# ${page.data.title} (${SITE_ORIGIN}${urlPath})${desc}\n\n${expanded}`
+}
+
+export const DOC_SECTIONS = [
+  { slug: 'getting-started', title: 'Getting started', pages: ['', 'quickstart', 'playground'] },
+  { slug: 'guides', title: 'Guides', pages: ['formats', 'application-icons', 'usage'] },
+  { slug: 'reference', title: 'Reference', pages: ['design', 'api-reference', 'self-hosting'] },
+] as const
+
+export async function getSectionMarkdown(sectionSlug: string): Promise<string> {
+  const section = DOC_SECTIONS.find((s) => s.slug === sectionSlug)
+  if (!section) return ''
+  const allowed = new Set<string>(section.pages)
+  const pages = getOrderedPages().filter((p) => allowed.has(p.slugs.join('/')))
+  const parts = await Promise.all(pages.map((p) => renderPageMarkdown(p)))
+  return parts.join('\n\n---\n\n')
 }
 
 export async function getFullMarkdown(): Promise<string> {

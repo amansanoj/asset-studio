@@ -66,7 +66,19 @@ try {
   }
   assert.equal(calls, 1)
   assert.equal((await get('/manual?scale=9&title=demo')).status, 400)
-  console.log('workerd API passed with one GitHub call, live =', live)
+  const iconPng = await get('/manual?format=icon&title=OG%20Studio&size=512')
+  assert.equal(iconPng.status, 200)
+  assert.equal(iconPng.headers.get('content-type'), 'image/png')
+  const iconBuf = Buffer.from(await iconPng.arrayBuffer())
+  assert.equal(iconBuf.readUInt32BE(16), 512)
+  assert.equal(iconBuf.readUInt32BE(20), 512)
+  const iconSvg = await get('/manual?format=icon&title=OG%20Studio&output=svg&theme=light')
+  assert.equal(iconSvg.status, 200)
+  assert.equal(iconSvg.headers.get('content-type'), 'image/svg+xml; charset=utf-8')
+  assert.match(await iconSvg.text(), /viewBox="0 0 1024 1024"/)
+  assert.equal((await get('/manual?format=icon&title=demo&output=svg&size=512')).status, 400)
+  assert.equal((await get('/manual?format=icon&title=demo&scale=2')).status, 400)
+  console.log('workerd API passed (publication + app icons) with one GitHub call, live =', live)
 } finally {
   await worker.dispose()
 }

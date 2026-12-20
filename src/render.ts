@@ -4,17 +4,96 @@
 import satori, {init} from "satori/standalone";
 import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import tokens from "@amansanoj/brand/tokens" with { type: "json" };
-import { formats } from "./schema.js";
-import { OG_CONFIG, computeArtwork, formatPaddingY, round } from "./geometry.js";
-export { OG_CONFIG, type RectSpec, type ArtworkRectangle } from "./geometry.js";
+import {
+  formats,
+  iconSizes,
+  iconThemes,
+  slugifyIconName,
+  type AppIconOutput,
+  type AppIconSize,
+  type AppIconTheme,
+  type AppIconVariant,
+  type PublicationFormat,
+} from "./schema.js";
+import {
+  APP_ICON_CONFIG,
+  OG_CONFIG,
+  computeArtwork,
+  formatPaddingY,
+  getAppIconColors,
+  round,
+} from "./geometry.js";
+import { buildZip, type ZipEntry } from "./zip.js";
+export { OG_CONFIG, APP_ICON_CONFIG, type RectSpec, type ArtworkRectangle } from "./geometry.js";
 
 
 export interface RenderInput {
-  format: keyof typeof formats;
+  format: PublicationFormat;
   title: string;
   description: string;
   url: string;
   scale: number;
+}
+
+export interface AppIconInput {
+  format: "icon";
+  title: string;
+  theme: AppIconTheme;
+  variant: AppIconVariant;
+  output: AppIconOutput;
+  size: AppIconSize;
+}
+
+export type AnyRenderInput = RenderInput | AppIconInput;
+
+export interface AppIconLayoutSpec {
+  package: "@amansanoj/brand";
+  grid: "editorial-signature-1-2-2";
+  title: string;
+  theme: AppIconTheme;
+  variant: AppIconVariant;
+  output: AppIconOutput;
+  canvas: readonly [number, number];
+  masterCanvas: readonly [number, number];
+  layoutBox: {
+    inset: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  maskableTransform: {
+    scale: number;
+    offsetX: number;
+    offsetY: number;
+    safeCircleRadius: number;
+  } | null;
+  colors: {
+    background: string;
+    monogram: string;
+    title: string;
+  };
+  monogram: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    nativeViewBox: readonly [number, number];
+  };
+  text: {
+    fontFamily: string;
+    fontWeight: number;
+    lineHeight: number;
+    letterSpacing: string;
+    size: number;
+    usedFallbackTier: boolean;
+    lines: readonly string[];
+    lineWidths: readonly number[];
+    x: number;
+    line1Top: number;
+    line2Top: number;
+    bottomAnchorY: number;
+  };
 }
 
 type LoadedFont = {
@@ -44,6 +123,9 @@ export function initialize(load: () => Promise<Resources>) {
       {name:"Geist", data:assets.body, weight:500, style:"normal"},
     ];
     logo = assets.logo;
+  }).catch(error => {
+    ready = undefined;
+    throw error;
   });
 }
 const cachedLogoDataUris = new Map<string, string>();
@@ -770,4 +852,294 @@ export async function render(input: RenderInput): Promise<Uint8Array<ArrayBuffer
       (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
     ),
   });
+}
+
+let cachedLogoPaths: string[] | null = null;
+function getLogoPaths(): string[] {
+  if (cachedLogoPaths) return cachedLogoPaths;
+  if (!logo) throw new Error("Renderer is not initialized");
+  const paths = Array.from(logo.matchAll(/\sd="([^"]+)"/g), (m) => m[1]!);
+  if (paths.length === 0) throw new Error("No path geometry found in canonical logo SVG");
+  cachedLogoPaths = paths;
+  return paths;
+}
+
+async function resolveAppIconTitleLayout(title: string) {
+  if (!fonts) throw new Error("Renderer is not initialized");
+  const { sharedFontSize, fallbackSizes, lineHeight, letterSpacing, opticalClearance } =
+    APP_ICON_CONFIG.typography;
+  const maxWidth = APP_ICON_CONFIG.contentWidth - opticalClearance;
+  const bottomAnchorY = APP_ICON_CONFIG.masterSize - APP_ICON_CONFIG.padding; // 920
+  const normalized = printable(title).slice(0, 64).trim();
+  if (!normalized) throw new Error(`Invalid app icon title: "${title}"`);
+
+  const words = normalized.split(" ");
+  const twoLineCandidates: string[][] = [];
+  for (let i = 1; i < words.length; i++) {
+    twoLineCandidates.push([words.slice(0, i).join(" "), words.slice(i).join(" ")]);
+  }
+  const allTexts = [...new Set([normalized, ...twoLineCandidates.flat()])];
+  const orphanPattern = /(?:^|\s)(?:&|a|an|and|at|by|for|in|of|on|or|the|to|with)$/i;
+
+  for (const size of [sharedFontSize, ...fallbackSizes]) {
+    const measured = await measureLines(allTexts, fonts[0]!, size, lineHeight, letterSpacing);
+    const lineBoxHeight = size * lineHeight;
+    const line2Top = bottomAnchorY - lineBoxHeight;
+    const line1Top = line2Top - lineBoxHeight;
+
+    const single = measured.get(normalized);
+    if (single && single.width <= maxWidth) {
+      return {
+        normalized,
+        size,
+        usedFallbackTier: size !== sharedFontSize,
+        lines: [normalized] as readonly string[],
+        widths: [single.width] as readonly number[],
+        line1Top,
+        line2Top,
+        bottomAnchorY,
+      };
+    }
+
+    let bestTwo: { lines: string[]; widths: number[]; score: number } | undefined;
+    for (const pair of twoLineCandidates) {
+      const m0 = measured.get(pair[0]!);
+      const m1 = measured.get(pair[1]!);
+      if (!m0 || !m1) continue;
+      if (m0.width > maxWidth || m1.width > maxWidth) continue;
+      const balance = Math.min(m0.width, m1.width) / Math.max(m0.width, m1.width);
+      const orphanPenalty = orphanPattern.test(pair[0]!) ? 0.85 : 1;
+      const score = balance * orphanPenalty;
+      if (!bestTwo || score > bestTwo.score) {
+        bestTwo = { lines: pair, widths: [m0.width, m1.width], score };
+      }
+    }
+    if (bestTwo) {
+      return {
+        normalized,
+        size,
+        usedFallbackTier: size !== sharedFontSize,
+        lines: bestTwo.lines,
+        widths: bestTwo.widths,
+        line1Top,
+        line2Top,
+        bottomAnchorY,
+      };
+    }
+  }
+
+  throw new Error(`App icon title cannot fit safely within 2 lines: "${title}"`);
+}
+
+function rasterizeIconSvg(svg: string, size: number): Uint8Array {
+  const rasterizer = new Resvg(svg, {
+    fitTo: { mode: "width", value: size },
+    font: { loadSystemFonts: false },
+  });
+  try {
+    const image = rasterizer.render();
+    try { return image.asPng(); }
+    finally { image.free(); }
+  } finally { rasterizer.free(); }
+}
+
+function encodeMetadataDescription(spec: unknown): string {
+  return JSON.stringify(spec).replace(
+    /[^ -~]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+}
+
+/**
+ * Generates the canonical Brand Editorial Signature Grid (1:2:2) application icon
+ * SVG master and layout specification using the shared Satori/Resvg WASM runtime.
+ */
+export async function computeAppIcon(
+  input: Omit<AppIconInput, "format">,
+): Promise<{ svg: string; spec: AppIconLayoutSpec }> {
+  if (!fonts) throw new Error("Renderer is not initialized");
+  const M = APP_ICON_CONFIG.masterSize;
+  const pad = APP_ICON_CONFIG.padding;
+  const monoW = APP_ICON_CONFIG.monogram.width;
+  const monoH = APP_ICON_CONFIG.monogram.height;
+  const colors = getAppIconColors(input.theme);
+  const logoPaths = getLogoPaths();
+  const logoPathScale = monoW / APP_ICON_CONFIG.monogram.nativeWidth;
+
+  const layout = await resolveAppIconTitleLayout(input.title);
+  const textChildren = layout.lines.map((line, i) => {
+    const top = layout.lines.length === 1 ? layout.line2Top : i === 0 ? layout.line1Top : layout.line2Top;
+    return {
+      type: "div",
+      props: {
+        children: line,
+        style: {
+          position: "absolute",
+          left: pad,
+          top,
+          display: "flex",
+          whiteSpace: "nowrap",
+          color: colors.title,
+          fontFamily: APP_ICON_CONFIG.typography.fontFamily,
+          fontWeight: APP_ICON_CONFIG.typography.fontWeight,
+          fontSize: layout.size,
+          lineHeight: APP_ICON_CONFIG.typography.lineHeight,
+          letterSpacing: APP_ICON_CONFIG.typography.letterSpacing,
+        },
+      },
+    };
+  });
+
+  const textSvg = await satori(
+    {
+      type: "div",
+      props: {
+        style: { display: "flex", width: M, height: M, backgroundColor: "transparent" },
+        children: textChildren,
+      },
+    } as Parameters<typeof satori>[0],
+    {
+      width: M,
+      height: M,
+      fonts: [fonts[0]!],
+    },
+  );
+
+  const glyphPaths = textSvg.slice(textSvg.indexOf(">") + 1, textSvg.lastIndexOf("</svg>"));
+  const monogramGroup =
+    `<g transform="translate(${pad} ${pad}) scale(${logoPathScale.toFixed(6)})">` +
+    logoPaths.map((d) => `<path d="${d}" fill="${colors.monogram}"/>`).join("") +
+    `</g>`;
+  const inner = monogramGroup + glyphPaths;
+
+  const isMaskable = input.variant === "maskable";
+  const { scale, offsetX, offsetY, safeCircleRatio } = APP_ICON_CONFIG.maskable;
+  const content = isMaskable
+    ? `<g transform="translate(${M / 2 + offsetX} ${M / 2 + offsetY}) scale(${scale}) translate(${-M / 2} ${-M / 2})">${inner}</g>`
+    : inner;
+
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${M}" height="${M}" viewBox="0 0 ${M} ${M}" fill="none">` +
+    `<rect width="${M}" height="${M}" fill="${colors.background}"/>` +
+    content +
+    `</svg>`;
+
+  const outputSize = input.output === "svg" ? M : input.size;
+  const spec: AppIconLayoutSpec = {
+    package: "@amansanoj/brand",
+    grid: "editorial-signature-1-2-2",
+    title: layout.normalized,
+    theme: input.theme,
+    variant: input.variant,
+    output: input.output,
+    canvas: [outputSize, outputSize],
+    masterCanvas: [M, M],
+    layoutBox: {
+      inset: pad,
+      x: pad,
+      y: pad,
+      width: APP_ICON_CONFIG.contentWidth,
+      height: APP_ICON_CONFIG.contentWidth,
+    },
+    maskableTransform: isMaskable
+      ? { scale, offsetX, offsetY, safeCircleRadius: M * safeCircleRatio }
+      : null,
+    colors,
+    monogram: {
+      x: pad,
+      y: pad,
+      width: monoW,
+      height: round(monoH, 4),
+      nativeViewBox: [APP_ICON_CONFIG.monogram.nativeWidth, APP_ICON_CONFIG.monogram.nativeHeight],
+    },
+    text: {
+      fontFamily: APP_ICON_CONFIG.typography.fontFamily,
+      fontWeight: APP_ICON_CONFIG.typography.fontWeight,
+      lineHeight: APP_ICON_CONFIG.typography.lineHeight,
+      letterSpacing: APP_ICON_CONFIG.typography.letterSpacing,
+      size: layout.size,
+      usedFallbackTier: layout.usedFallbackTier,
+      lines: layout.lines,
+      lineWidths: layout.widths.map((w) => round(w, 2)),
+      x: pad,
+      line1Top: round(layout.line1Top, 2),
+      line2Top: round(layout.line2Top, 2),
+      bottomAnchorY: layout.bottomAnchorY,
+    },
+  };
+
+  return { svg, spec };
+}
+
+export async function renderAppIcon(
+  input: Omit<AppIconInput, "format">,
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string; spec: AppIconLayoutSpec; svg: string }> {
+  const { svg, spec } = await computeAppIcon(input);
+  if (input.output === "svg") {
+    return {
+      bytes: new TextEncoder().encode(svg) as Uint8Array<ArrayBuffer>,
+      contentType: "image/svg+xml; charset=utf-8",
+      spec,
+      svg,
+    };
+  }
+  const rawPng = rasterizeIconSvg(svg, input.size);
+  const bytes = embedConstructionMetadata(rawPng, {
+    Software: "OG Studio",
+    Description: encodeMetadataDescription(spec),
+  }) as Uint8Array<ArrayBuffer>;
+  return { bytes, contentType: "image/png", spec, svg };
+}
+
+export async function renderAppIconBundle(title: string): Promise<{ zip: Uint8Array<ArrayBuffer>; slug: string }> {
+  const slug = slugifyIconName(title);
+  const entries: ZipEntry[] = [];
+  const encoder = new TextEncoder();
+
+  for (const theme of iconThemes) {
+    const standard = await computeAppIcon({ title, theme, variant: "standard", output: "svg", size: 1024 });
+    entries.push({ name: `${slug}-${theme}.svg`, data: encoder.encode(standard.svg) });
+    for (const size of iconSizes) {
+      const rawPng = rasterizeIconSvg(standard.svg, size);
+      const spec = { ...standard.spec, output: "png" as const, canvas: [size, size] as const };
+      entries.push({
+        name: `${slug}-${theme}-${size}.png`,
+        data: embedConstructionMetadata(rawPng, {
+          Software: "OG Studio",
+          Description: encodeMetadataDescription(spec),
+        }),
+      });
+    }
+    const maskable = await computeAppIcon({ title, theme, variant: "maskable", output: "png", size: 512 });
+    const rawMaskPng = rasterizeIconSvg(maskable.svg, 512);
+    entries.push({
+      name: `${slug}-${theme}-maskable-512.png`,
+      data: embedConstructionMetadata(rawMaskPng, {
+        Software: "OG Studio",
+        Description: encodeMetadataDescription(maskable.spec),
+      }),
+    });
+  }
+
+  const dark = getAppIconColors("dark");
+  const manifest = {
+    name: title.trim().replace(/\s+/g, " "),
+    short_name: title.trim().replace(/\s+/g, " "),
+    start_url: "/",
+    scope: "/",
+    display: "browser",
+    background_color: dark.background,
+    theme_color: dark.background,
+    icons: [
+      { src: `/icons/${slug}-dark-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: `/icons/${slug}-dark-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: `/icons/${slug}-dark-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  };
+  entries.push({
+    name: "manifest.webmanifest",
+    data: encoder.encode(JSON.stringify(manifest, null, 2) + "\n"),
+  });
+
+  return { zip: buildZip(entries), slug };
 }

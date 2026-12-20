@@ -1,13 +1,14 @@
 import { field, segment, segments } from './controls'
 import { useState } from 'react'
-import { formats, type Format } from '../schema'
+import { formats, type PublicationFormat } from '../schema'
 import { OG_CONFIG, computeArtwork, formatPaddingY, round } from '../geometry'
 
+const pubFormats: readonly PublicationFormat[] = ['og', 'banner', 'github']
 const layers = ['Grid', 'Safe area', 'Color'] as const
 const percent = (value: number) => (value * 100).toFixed(2) + '%'
 
 export function ConstructionSpecimen() {
-  const [format, setFormat] = useState<Format>('og')
+  const [format, setFormat] = useState<PublicationFormat>('og')
   const [layer, setLayer] = useState<typeof layers[number]>('Grid')
   const { width, height, label } = formats[format]
   const { paddingX, typography, lockup, spacingScale } = OG_CONFIG
@@ -25,9 +26,9 @@ export function ConstructionSpecimen() {
           onClick={() => setLayer(name)}>{name}</button>)}
       </div>
       <select className={field} aria-label="Publication format geometry" value={format}
-        onChange={event => setFormat(event.target.value as Format)}>
-        {Object.entries(formats).map(([key, spec]) =>
-          <option key={key} value={key}>{spec.label}</option>)}
+        onChange={event => setFormat(event.target.value as PublicationFormat)}>
+        {pubFormats.map((key) =>
+          <option key={key} value={key}>{formats[key].label}</option>)}
       </select>
     </div>
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label + ' with ' + layer.toLowerCase() + ' guides'}>

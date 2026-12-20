@@ -1,9 +1,9 @@
 import { primaryAction } from './controls'
 import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 import { buttonVariants } from 'fumadocs-ui/components/ui/button'
-import { formats, type Format } from '../schema'
+import { formats, type PublicationFormat } from '../schema'
 
-const keys = Object.keys(formats) as Format[]
+const keys: readonly PublicationFormat[] = ['og', 'banner', 'github']
 const widest = Math.max(...keys.map(key => formats[key].width))
 
 function ratio(width: number, height: number) {
@@ -31,12 +31,13 @@ export function Publications({ overview = false }: { overview?: boolean }) {
     {overview && <div className="publication-links">
       <a className={primaryAction} href="/playground/">Open playground</a>
       <a href="/formats/">Compare formats</a>
+      <a href="/application-icons/">Application icons</a>
       <a href="/api-reference/">API reference</a>
     </div>}
   </div>
 }
 
-export function ImageActions({ format }: { format: Format }) {
+export function ImageActions({ format }: { format: PublicationFormat }) {
   const url = '/amansanoj/og-studio?format=' + format
   return <div className="publication-links not-prose">
     <a className={buttonVariants({ variant: 'outline' })} href={url} download={'og-studio-' + format + '.png'}>

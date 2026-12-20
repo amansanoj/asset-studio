@@ -5,7 +5,7 @@ const defaults: RenderInput = {
   title: 'OG Studio',
   format: 'og',
   scale: 1,
-  description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
+  description: 'Generate Open Graph images, README banners, GitHub social previews and application icons from public repositories or custom content.',
   url: 'og.amansanoj.com',
 }
 

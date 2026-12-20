@@ -1,5 +1,5 @@
 ---
-import { formats, parameters } from '../schema'
+import { formats, iconSizes, parameters } from '../schema'
 import '../editor.css'
 import { field, primaryAction, segment, segments } from './controls'
 import { Inspector } from './Inspector'
@@ -9,6 +9,7 @@ import {
   ArrowCounterClockwiseIcon,
   ArrowsClockwiseIcon,
   DownloadSimpleIcon,
+  ArchiveIcon,
   CopyIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
@@ -59,14 +60,14 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
 
     <section class="fields" aria-label="Image content">
       <label>
-        <span class="label-row">Title<span class="badge" data-override="title" hidden>Override</span></span>
+        <span class="label-row"><span id="title-label">Title</span><span class="badge" data-override="title" hidden>Override</span></span>
         <input class={field} id="title" maxlength={parameters.title.maxLength} autocomplete="off" required placeholder="Project name" />
       </label>
-      <label>
+      <label id="description-field">
         <span class="label-row">Description<span class="badge" data-override="description" hidden>Override</span></span>
         <textarea class={field} id="description" rows="4" maxlength={parameters.description.maxLength} placeholder="Optional"></textarea>
       </label>
-      <label>
+      <label id="url-field">
         <span class="label-row">Website label<span class="badge" data-override="url" hidden>Override</span></span>
         <input class={field} id="url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength={parameters.url.maxLength} placeholder="example.com" />
       </label>
@@ -77,28 +78,77 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
         <h2 class="section-label">Output</h2>
         <div id="output-spec" class="output-spec" aria-live="polite"></div>
       </div>
-      <div class="output-grid">
+      <div class="output-grid" id="pub-output-grid">
         <label>Format<select class={field} id="format">
           {Object.entries(formats).map(([key, entry]) => (
             <option value={key}>{entry.label}</option>
           ))}
         </select></label>
-        <label>Scale<select class={field} id="scale">
+        <label id="scale-field">Scale<select class={field} id="scale">
           {[1, 2, 3].map((s) => <option value={s}>{s}×</option>)}
         </select></label>
+      </div>
+      <div id="icon-controls" class="icon-controls" hidden>
+        <div class="icon-row">
+          <div class="control-stack">
+            <span class="control-label">Appearance</span>
+            <div class={segments} role="group" aria-label="Icon appearance">
+              <button class={segment} id="theme-dark" type="button" aria-pressed="true">Dark</button>
+              <button class={segment} id="theme-light" type="button" aria-pressed="false">Light</button>
+            </div>
+          </div>
+          <div class="control-stack">
+            <span class="control-label">Composition</span>
+            <div class={segments} role="group" aria-label="Icon composition">
+              <button class={segment} id="variant-standard" type="button" aria-pressed="true">Standard</button>
+              <button class={segment} id="variant-maskable" type="button" aria-pressed="false">Maskable</button>
+            </div>
+          </div>
+        </div>
+        <div class="output-grid icon-export-grid">
+          <label>File format<select class={field} id="icon-output">
+            <option value="png">PNG</option>
+            <option value="svg">SVG (vector master)</option>
+          </select></label>
+          <label id="icon-size-field">Dimensions<select class={field} id="icon-size">
+            {iconSizes.map((s) => (
+              <option value={s}>{s} × {s}</option>
+            ))}
+          </select></label>
+        </div>
       </div>
     </section>
 
     <section class="preview">
       <div class="bar">
         <h2>Preview</h2>
-        <div class={segments} role="group" aria-label="Preview size">
+        <div class={segments} id="pub-preview-modes" role="group" aria-label="Preview size">
           <button class={segment} id="view-full" type="button" aria-pressed="true">Full</button>
           <button class={segment} id="view-thumb" type="button" aria-pressed="false">Thumbnail</button>
+        </div>
+        <div class={segments} id="icon-preview-modes" role="group" aria-label="Icon preview mask" hidden>
+          <button class={segment} id="icon-view-square" type="button" aria-pressed="true">Square</button>
+          <button class={segment} id="icon-view-rounded" type="button" aria-pressed="false">Rounded</button>
+          <button class={segment} id="icon-view-circle" type="button" aria-pressed="false">Circle</button>
+          <button class={segment} id="icon-view-sizes" type="button" aria-pressed="false">Sizes</button>
         </div>
       </div>
       <div class="stage" id="stage">
         <img id="publication" alt="" hidden />
+        <div id="icon-sizes-strip" class="icon-sizes-strip" hidden>
+          <figure>
+            <img id="icon-size-64" alt="" width="64" height="64" />
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure>
+            <img id="icon-size-60" alt="" width="60" height="60" />
+            <figcaption>60 px</figcaption>
+          </figure>
+          <figure>
+            <img id="icon-size-48" alt="" width="48" height="48" />
+            <figcaption>48 px</figcaption>
+          </figure>
+        </div>
         <div id="feedback" role="status">Rendering image…</div>
         <div class="stage-actions" id="stage-actions" hidden>
           <button class={outline} id="retry" type="button" hidden>Retry</button>
@@ -112,6 +162,9 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
           <span id="fit-warning-text"></span>
         </div>
       </div>
+      <p id="icon-preview-note" class="icon-preview-note" hidden>
+        Rounded and circular previews are visual masks only. Exported assets are opaque full-bleed squares.
+      </p>
       <div class="actions" id="actions">
         <div class="copy-group">
           <select class={field} id="copy-kind" aria-label="Copy format">
@@ -124,15 +177,20 @@ const ghost = buttonVariants({ variant: 'ghost', size: 'sm' })
             <CopyIcon size={16} aria-hidden="true" /><span id="copy-label">Copy</span>
           </button>
         </div>
-        <button class={primaryAction} id="download" type="button" disabled>
-          <DownloadSimpleIcon size={16} aria-hidden="true" />Download PNG
-        </button>
+        <div class="download-group">
+          <button class={outline} id="download-bundle" type="button" hidden disabled>
+            <ArchiveIcon size={16} aria-hidden="true" /><span id="bundle-label">Download bundle (.zip)</span>
+          </button>
+          <button class={primaryAction} id="download" type="button" disabled>
+            <DownloadSimpleIcon size={16} aria-hidden="true" /><span id="download-label">Download PNG</span>
+          </button>
+        </div>
       </div>
       <Inspector client:load>
         <div id="metrics"></div>
-        <a href="/design/">Explore the construction grid</a>
+        <a id="inspector-guide-link" href="/design/">Explore the construction grid</a>
         <div class="bar inspector-bar">
-          <h3>Embedded JSON</h3>
+          <h3 id="inspector-json-heading">Embedded JSON</h3>
           <button class={ghost} data-copy="json" type="button" disabled>
             <CopyIcon size={16} aria-hidden="true" /><span id="json-label">Copy JSON</span>
           </button>

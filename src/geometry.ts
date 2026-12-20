@@ -1,4 +1,5 @@
-import { formats } from "./schema.js";
+import tokens from "@amansanoj/brand/tokens" with { type: "json" };
+import { formats, type AppIconTheme } from "./schema.js";
 
 /**
  * Shared mathematical constants and artwork subdivision geometry for OG Studio
@@ -28,6 +29,60 @@ export const OG_CONFIG = {
     minHeaderGap: 40, // 5 × 8; protects short publication formats.
   },
 } as const;
+
+/**
+ * Canonical Brand application icon specification: Editorial Signature Grid (1:2:2).
+ * Mirrored directly from amansanoj/brand docs/src/lib/app-icons.ts.
+ */
+export const APP_ICON_CONFIG = {
+  masterSize: 1024,
+  padding: 104, // Shared layout inset (13 × 8 Fibonacci)
+  contentWidth: 1024 - 104 * 2, // 816px
+  monogram: {
+    nativeWidth: 300,
+    nativeHeight: 167,
+    width: 208, // 2 × padding (exact 1:2)
+    height: (208 * 167) / 300, // 115.7867px
+  },
+  typography: {
+    fontFamily: "Instrument Sans",
+    fontWeight: 600 as const,
+    sharedFontSize: 208, // 1 × monogram width (exact 1:1)
+    lineHeight: 1.04, // 216.32px line box height
+    letterSpacing: "-0.035em",
+    maxLines: 2,
+    opticalClearance: 4,
+    fallbackSizes: [184, 168, 152, 136, 120, 112] as const,
+  },
+  maskable: {
+    safeCircleRatio: 0.4, // 80% centered diameter circle (r = 409.6px at 1024px)
+    scale: 0.72,
+    offsetX: 9,
+    offsetY: -4,
+  },
+  sizes: {
+    master: 1024,
+    appleTouch: 180,
+    pwaSmall: 192,
+    pwaLarge: 512,
+    maskable: 512,
+  },
+} as const;
+
+export const REFERENCE_APP_ICONS = [
+  { slug: "brand", name: "Brand", note: "Short single word" },
+  { slug: "og-studio", name: "OG Studio", note: "Multiword product name" },
+  { slug: "portfolio", name: "Portfolio", note: "Longer single word" },
+  { slug: "design-notes", name: "Design Notes", note: "Balanced multiline composition" },
+] as const;
+
+export function getAppIconColors(theme: AppIconTheme) {
+  return {
+    background: tokens.color.hex[theme].base.background,
+    monogram: tokens.color.hex[theme].base.primary,
+    title: tokens.color.hex[theme].base.text,
+  };
+}
 
 export interface RectSpec {
   x: number;

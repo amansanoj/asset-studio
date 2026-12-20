@@ -31,13 +31,13 @@ function getLink(html, rel, type) {
   return html.match(reRev)?.[1]
 }
 
-for (const path of ['/robots.txt', '/favicon.svg', '/sitemap-index.xml', '/_astro/test.js', '/og-home.png', '/assets/favicon-light.svg', '/single', '/api/openapi.json', '/api/search.json']) {
+for (const path of ['/robots.txt', '/favicon.svg', '/sitemap-index.xml', '/_astro/test.js', '/og-home.png', '/assets/favicon-light.svg', '/icons/og-studio-dark-512.png', '/single', '/api/openapi.json', '/api/search.json']) {
   assert(!dynamic(path), path)
 }
 for (const path of ['/manual', '/org/project', '/api/config', '/api/repos', '/api/meta/org/project']) {
   assert(dynamic(path), path)
 }
-assert(files.length >= 8)
+assert(files.length >= 9)
 
 for (const file of files) {
   const html = read(file)
@@ -119,10 +119,17 @@ for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen', '
   assert(!searchRaw.includes(rawSyntax), `Raw MDX component syntax ${rawSyntax} leaked into search.json`)
 }
 
+assert(existsSync(join('dist', 'apple-touch-icon.png')), 'Missing apple-touch-icon.png')
+assert(existsSync(join('dist', 'manifest.webmanifest')), 'Missing manifest.webmanifest')
+for (const sec of ['getting-started', 'guides', 'reference']) {
+  assert(existsSync(join('dist', sec, 'llms-full.txt')), `Missing ${sec}/llms-full.txt`)
+}
 const llmsTxt = read('llms.txt')
 assert(llmsTxt.startsWith('# OG Studio\n'))
 assert(llmsTxt.includes(origin + '/llms-full.txt'))
 assert(llmsTxt.includes(origin + '/api-reference.md'))
+assert(llmsTxt.includes(origin + '/application-icons.md'))
+assert(llmsTxt.includes(origin + '/guides/llms-full.txt'))
 assert(!llmsTxt.includes('/llms.mdx/'))
 
 const llmsFull = read('llms-full.txt')

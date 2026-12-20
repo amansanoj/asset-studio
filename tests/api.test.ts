@@ -101,7 +101,10 @@ test('busy renderer rejects extra unique jobs, deduplicates and recovers', async
 })
 
 test('production handler emits real PNG, cache and HEAD headers', async () => {
-  const handle = createHandler(offline,render)
+  const handle = createHandler(offline, (input) => {
+    if (input.format === 'icon') throw Error('Unexpected icon render')
+    return render(input)
+  })
   const config = await handle(request('/api/config'))
   expect((await config.json()).formats.github.width).toBe(1280)
   const path = '/manual?title=demo&format=github'

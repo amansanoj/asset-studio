@@ -40,6 +40,7 @@ Check the playground and documentation in a browser. Run these requests locally,
 curl -f http://127.0.0.1:3000/api/config
 curl -f http://127.0.0.1:3000/api/meta/amansanoj/og-studio
 curl -f 'http://127.0.0.1:3000/manual?title=Ready' -o ready.png
+curl -f 'http://127.0.0.1:3000/manual?format=icon&title=Ready&output=svg' -o ready.svg
 ```
 
 ## Plan for cache misses
@@ -56,7 +57,7 @@ GitHub repository metadata and discovery lists stay fresh for five minutes in me
 
 Separate rate-limit windows track GitHub core and search buckets using `Retry-After` and `x-ratelimit-reset`. While rate-limited, the Worker skips outbound GitHub requests and returns cached metadata when available or an actionable `429` response. Transient `502`/`503`/`504` responses retry once before falling back.
 
-Rendered PNGs are stored for five minutes per data center using all resolved fields, scale and format as the key. A warm isolate keeps up to 64 images within 4 MiB. Browsers can reuse images for one minute. Hashed rendering assets are immutable for a year.
+Rendered PNGs and SVGs are stored for five minutes per data center using all resolved fields, scale, format and icon options as the key. A warm isolate keeps up to 64 assets within 4 MiB. Browsers can reuse images for one minute. Hashed rendering assets are immutable for a year.
 
 GitHub and social platforms can cache their own copies longer. Compare the metadata endpoint with the original PNG before debugging an embed. Download and upload a new static social preview separately.
 

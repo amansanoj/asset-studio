@@ -162,13 +162,109 @@
 }
 .studio .stage.format-banner { aspect-ratio: 1200 / 400 }
 .studio .stage.format-github { aspect-ratio: 1280 / 640 }
+.studio .stage.format-icon {
+  aspect-ratio: 1 / 1;
+  max-width: 460px;
+  margin-inline: auto;
+  padding: 28px;
+}
+.studio .stage.format-icon.icon-square img#publication {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  outline: 1px solid var(--color-fd-border);
+}
+.studio .stage.format-icon.icon-rounded img#publication {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 22.37%;
+  outline: 1px solid var(--color-fd-border);
+}
+.studio .stage.format-icon.icon-circle img#publication {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 9999px;
+  outline: 1px solid var(--color-fd-border);
+}
+.studio .icon-sizes-strip {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+.studio .icon-sizes-strip figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.studio .icon-sizes-strip img {
+  display: block;
+  object-fit: cover;
+  border-radius: 22.37%;
+  outline: 1px solid var(--color-fd-border);
+}
+.studio .icon-sizes-strip figcaption {
+  font: 11px/1.2 var(--font-mono);
+  color: var(--color-fd-muted-foreground);
+}
+.studio .icon-controls {
+  display: grid;
+  gap: 12px;
+  padding-top: 2px;
+}
+.studio .icon-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.studio .control-stack {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.studio .control-label {
+  font-size: 13px;
+}
+.studio .icon-export-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.studio .output-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio .download-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.studio .icon-preview-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-fd-muted-foreground);
+}
 .studio .stage.thumb { padding: 24px }
-.studio .stage img {
+.studio .stage > img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
+.studio .icon-sizes-strip[hidden],
+.studio .icon-preview-note[hidden] {
+  display: none;
+}
+.studio #icon-size-64 { width: 64px; height: 64px }
+.studio #icon-size-60 { width: 60px; height: 60px }
+.studio #icon-size-48 { width: 48px; height: 48px }
 .studio .stage.thumb img {
   max-width: 280px;
   height: auto;
@@ -289,6 +385,7 @@
       'previewbar'
       'stage'
       'metabar'
+      'iconnote'
       'actions'
       'inspector';
     grid-template-rows: auto;
@@ -301,6 +398,7 @@
   .studio .preview > .bar { grid-area: previewbar; margin-bottom: -6px }
   .studio .stage { grid-area: stage }
   .studio .meta-bar { grid-area: metabar; min-height: 20px }
+  .studio .icon-preview-note { grid-area: iconnote; margin: -6px 0 0 }
   .studio .actions {
     grid-area: actions;
     display: grid;
@@ -313,7 +411,10 @@
   .studio :is(input, textarea, select) { font-size: 16px }
   .studio .copy-group { display: grid; grid-template-columns: auto minmax(0, 1fr) }
   .studio .copy-group button { min-height: 42px }
-  .studio #download { width: 100%; min-height: 42px }
+  .studio .download-group { display: grid; grid-template-columns: 1fr; width: 100% }
+  .studio #download, .studio #download-bundle { width: 100%; min-height: 42px }
+  .studio .stage.format-icon { max-width: 100%; padding: 20px }
+  .studio .icon-row { grid-template-columns: 1fr }
   .studio h2 { font-size: 18px }
   .studio .bar { gap: 4px; flex-wrap: wrap }
   .studio .stage:has(#feedback.error) { min-height: 160px }

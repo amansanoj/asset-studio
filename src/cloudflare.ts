@@ -1,6 +1,6 @@
 import { createHandler } from './api'
 import { dynamic } from './routes.mjs'
-import { initialize, render } from './render'
+import { initialize, render, renderAppIcon } from './render'
 import layout from 'satori/layout.wasm'
 import raster from '@resvg/resvg-wasm/index_bg.wasm'
 import display from '@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff'
@@ -11,7 +11,6 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> }
   OG_STUDIO_PROD_PUBLIC_METADATA_RO?: string
 }
-
 
 let handle: ReturnType<typeof createHandler> | undefined
 let configuredToken: string | undefined
@@ -26,6 +25,9 @@ export default {
         fetch,
         async (input) => {
           await initialize(async () => ({ layout, raster, display, body, logo }))
+          if (input.format === 'icon') {
+            return (await renderAppIcon(input)).bytes
+          }
           return render(input)
         },
         token,

@@ -1,10 +1,29 @@
-import { preview } from './preview'
-import { formats, parseRepository, parseOptions, validOwner, type Format } from './schema'
+import { buildIconBundle, previewAsset } from './preview'
+import type { AnyRenderInput, AppIconLayoutSpec } from './render'
+import {
+  ICON_TITLE_MAX_LENGTH,
+  formats,
+  iconOutputs,
+  iconSizes,
+  iconThemes,
+  iconVariants,
+  parameters,
+  parseOptions,
+  parseRepository,
+  slugifyIconName,
+  validOwner,
+  type AppIconOutput,
+  type AppIconSize,
+  type AppIconTheme,
+  type AppIconVariant,
+  type Format,
+} from './schema'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const keys = ['title', 'description', 'url'] as const
 type Field = typeof keys[number]
 type Content = Record<Field, string>
+type IconView = 'square' | 'rounded' | 'circle' | 'sizes'
 type MetaPayload = {
   owner: string
   title: string
@@ -31,7 +50,7 @@ type DiscoverPayload = {
 
 const example: Content = {
   title: 'OG Studio',
-  description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
+  description: 'Generate Open Graph images, README banners, GitHub social previews and application icons from public repositories or custom content.',
   url: 'og.amansanoj.com',
 }
 
@@ -41,10 +60,20 @@ const input = (key: Field) => get<HTMLInputElement | HTMLTextAreaElement>(key)
 const repo = get<HTMLInputElement>('repository')
 const format = get<HTMLSelectElement>('format')
 const scale = get<HTMLSelectElement>('scale')
+const iconOutputEl = get<HTMLSelectElement>('icon-output')
+const iconSizeEl = get<HTMLSelectElement>('icon-size')
 const copyKind = get<HTMLSelectElement>('copy-kind')
 const copyAction = get<HTMLButtonElement>('copy-action')
 const copyLabel = get('copy-label')
+const downloadBtn = get<HTMLButtonElement>('download')
+const downloadLabel = get('download-label')
+const bundleBtn = get<HTMLButtonElement>('download-bundle')
+const bundleLabel = get('bundle-label')
 const photo = get<HTMLImageElement>('publication')
+const sizesStrip = get('icon-sizes-strip')
+const size64 = get<HTMLImageElement>('icon-size-64')
+const size60 = get<HTMLImageElement>('icon-size-60')
+const size48 = get<HTMLImageElement>('icon-size-48')
 const stage = get('stage')
 const stageActions = get('stage-actions')
 const retryBtn = get<HTMLButtonElement>('retry')
@@ -62,6 +91,11 @@ let overrides: Partial<Content> = {}
 let source: Content | undefined
 let github = false
 let thumb = false
+let iconTheme: AppIconTheme = 'dark'
+let iconVariant: AppIconVariant = 'standard'
+let iconOutput: AppIconOutput = 'png'
+let iconSize: AppIconSize = 1024
+let iconView: IconView = 'square'
 let timer: number
 let discoverTimer: number
 let active: AbortController | undefined
@@ -70,9 +104,11 @@ let imageURL = ''
 let objectURL = ''
 let renderedFormat: Format | null = null
 let renderedKey = ''
+let renderedContentType = 'image/png'
 let noticeTimer: number
 let copyTimer: number
 let jsonTimer: number
+let bundleBusy = false
 
 // In-session discovery cache so backspacing and revisiting owners costs zero extra calls.
 const discoveryCache = new Map<string, { payload: DiscoverPayload; stale: boolean }>()
@@ -82,19 +118,111 @@ let suggestionPage = 1
 let suggestionMode: 'owner' | 'search' = 'owner'
 let suggestionQuery = ''
 
+const isIconFormat = () => format.value === 'icon'
+
+function syncFormatUI() {
+  const icon = isIconFormat()
+  get('description-field').hidden = icon
+  get('url-field').hidden = icon
+  get('scale-field').hidden = icon
+  get('pub-output-grid').classList.toggle('is-single', icon)
+  get('icon-controls').hidden = !icon
+  get('pub-preview-modes').hidden = icon
+  get('icon-preview-modes').hidden = !icon
+  get('icon-preview-note').hidden = !icon
+  bundleBtn.hidden = !icon
+
+  get('title-label').textContent = icon ? 'Product name' : 'Title'
+  const titleInput = input('title') as HTMLInputElement
+  titleInput.maxLength = icon ? ICON_TITLE_MAX_LENGTH : parameters.title.maxLength
+  titleInput.placeholder = icon ? 'Product name' : 'Project name'
+
+  // Adapt copy options without losing user selection when switching back.
+  for (const opt of Array.from(copyKind.options)) {
+    opt.hidden = icon && (opt.value === 'md' || opt.value === 'heading')
+  }
+  if (icon && (copyKind.value === 'md' || copyKind.value === 'heading')) {
+    copyKind.value = 'url'
+  }
+
+  get('inspector-guide-link').setAttribute('href', icon ? '/application-icons/' : '/design/')
+  get('inspector-guide-link').textContent = icon ? 'View application icon guide' : 'Explore the construction grid'
+  get('inspector-json-heading').textContent = icon ? 'Layout specification' : 'Embedded JSON'
+  downloadLabel.textContent = icon
+    ? (iconOutput === 'svg' ? 'Download SVG' : 'Download PNG')
+    : 'Download PNG'
+
+  // Sync icon segmented buttons and size control.
+  get('theme-dark').setAttribute('aria-pressed', String(iconTheme === 'dark'))
+  get('theme-light').setAttribute('aria-pressed', String(iconTheme === 'light'))
+  get('variant-standard').setAttribute('aria-pressed', String(iconVariant === 'standard'))
+  get('variant-maskable').setAttribute('aria-pressed', String(iconVariant === 'maskable'))
+  iconOutputEl.value = iconOutput
+  iconSizeEl.value = String(iconSize)
+  iconSizeEl.disabled = iconOutput === 'svg'
+  get('icon-size-field').toggleAttribute('data-disabled', iconOutput === 'svg')
+
+  for (const v of ['square', 'rounded', 'circle', 'sizes'] as const) {
+    get('icon-view-' + v).setAttribute('aria-pressed', String(iconView === v))
+  }
+
+  stage.classList.toggle('format-banner', format.value === 'banner')
+  stage.classList.toggle('format-github', format.value === 'github')
+  stage.classList.toggle('format-icon', icon)
+  stage.classList.toggle('icon-square', icon && iconView === 'square')
+  stage.classList.toggle('icon-rounded', icon && iconView === 'rounded')
+  stage.classList.toggle('icon-circle', icon && iconView === 'circle')
+  stage.classList.toggle('thumb', !icon && thumb)
+
+  updateOutputSpec()
+  applyPreviewVisibility()
+}
+
+function applyPreviewVisibility() {
+  const icon = isIconFormat()
+  const hasAsset = Boolean(objectURL) && renderedFormat === (format.value as Format)
+  if (!hasAsset) {
+    photo.hidden = true
+    sizesStrip.hidden = true
+    return
+  }
+  if (icon && iconView === 'sizes') {
+    photo.hidden = true
+    sizesStrip.hidden = false
+  } else {
+    sizesStrip.hidden = true
+    photo.hidden = false
+  }
+}
+
 function updateOutputSpec() {
+  if (isIconFormat()) {
+    const dims = iconOutput === 'svg' ? 'SVG · 1024 viewBox' : `${iconSize} × ${iconSize} px`
+    outputSpec.textContent = `${dims} · ${iconVariant}`
+    return
+  }
   const f = formats[format.value as Format] ?? formats.og
   const s = Number(scale.value) || 1
   outputSpec.textContent = `${Math.round(f.width * s)} × ${Math.round(f.height * s)} px`
-  stage.classList.toggle('format-banner', format.value === 'banner')
-  stage.classList.toggle('format-github', format.value === 'github')
 }
 
 function updatePreviewMode(isThumb: boolean) {
   thumb = isThumb
-  stage.classList.toggle('thumb', thumb)
+  stage.classList.toggle('thumb', !isIconFormat() && thumb)
   get('view-full').setAttribute('aria-pressed', String(!thumb))
   get('view-thumb').setAttribute('aria-pressed', String(thumb))
+}
+
+function updateIconView(next: IconView) {
+  iconView = next
+  for (const v of ['square', 'rounded', 'circle', 'sizes'] as const) {
+    get('icon-view-' + v).setAttribute('aria-pressed', String(iconView === v))
+  }
+  stage.classList.toggle('icon-square', isIconFormat() && iconView === 'square')
+  stage.classList.toggle('icon-rounded', isIconFormat() && iconView === 'rounded')
+  stage.classList.toggle('icon-circle', isIconFormat() && iconView === 'circle')
+  applyPreviewVisibility()
+  remember()
 }
 
 function updateBadges() {
@@ -119,8 +247,6 @@ function fill() {
 }
 
 function closeSuggestions() {
-  window.clearTimeout(discoverTimer)
-  discoverAbort?.abort()
   suggestionsEl.hidden = true
   repo.setAttribute('aria-expanded', 'false')
   repo.removeAttribute('aria-activedescendant')
@@ -133,7 +259,6 @@ function renderSuggestions(
 ) {
   suggestionItems = items
   suggestionIndex = -1
-  repo.removeAttribute('aria-activedescendant')
   suggestionsEl.replaceChildren()
   if (opts.loading) {
     const el = document.createElement('div')
@@ -165,7 +290,6 @@ function renderSuggestions(
   items.forEach((item, idx) => {
     const option = document.createElement('button')
     option.type = 'button'
-    option.tabIndex = -1
     option.className = 'suggestion'
     option.id = 'repo-opt-' + idx
     option.setAttribute('role', 'option')
@@ -266,7 +390,6 @@ async function loadDiscovery(mode: 'owner' | 'search', query: string, page = 1, 
     const stale = response.headers.get('x-og-cache') === 'stale'
     if (!response.ok) {
       const issue = await response.json().catch(() => null)
-      controller.signal.throwIfAborted()
       renderSuggestions([], { message: issue?.error || 'Could not load repositories.' })
       if (issue?.code === 'rate_limited') setSourceStatus(issue.error, 'error')
       return
@@ -290,7 +413,7 @@ async function loadDiscovery(mode: 'owner' | 'search', query: string, page = 1, 
 }
 
 function triggerDiscovery(forceOwner = false) {
-  closeSuggestions()
+  window.clearTimeout(discoverTimer)
   const rawVal = repo.value.trim()
   if (!rawVal || /^https?:\/\//i.test(rawVal)) {
     closeSuggestions()
@@ -304,7 +427,6 @@ function triggerDiscovery(forceOwner = false) {
       closeSuggestions()
       return
     }
-    // If owner is cached, filter locally immediately with zero requests.
     const cached = discoveryCache.get(`owner:${ownerPart.toLowerCase()}:1`)
     if (cached) {
       const filtered = repoFilter
@@ -316,9 +438,6 @@ function triggerDiscovery(forceOwner = false) {
       renderSuggestions(filtered, { hasMore: cached.payload.hasMore && !repoFilter })
       return
     }
-    // Only auto-fetch owner repo lists when typing "owner/" (or explicitly pressing ArrowDown).
-    // When a full "owner/repo" is already entered, go straight to /api/meta/{owner}/{repo}
-    // to avoid burning an unnecessary GitHub API request.
     if (repoFilter.length > 0 && !forceOwner) {
       closeSuggestions()
       return
@@ -353,6 +472,17 @@ function mode(useGithub: boolean) {
 
 function options() {
   const params = new URLSearchParams()
+  if (isIconFormat()) {
+    params.set('format', 'icon')
+    if (iconTheme !== 'dark') params.set('theme', iconTheme)
+    if (iconVariant !== 'standard') params.set('variant', iconVariant)
+    if (iconOutput !== 'png') params.set('output', iconOutput)
+    const defaultSize: AppIconSize = iconVariant === 'maskable' ? 512 : 1024
+    if (iconOutput === 'png' && iconSize !== defaultSize) params.set('size', String(iconSize))
+    const titleVal = (github ? overrides.title : manual.title)
+    if (titleVal !== undefined) params.set('title', titleVal.replace(/[\r\n]+/g, ' '))
+    return params
+  }
   if (format.value !== 'og') params.set('format', format.value)
   if (scale.value !== '1') params.set('scale', scale.value)
   for (const key of keys) {
@@ -374,6 +504,11 @@ function remember() {
       scale: scale.value,
       thumb,
       copyKind: copyKind.value,
+      iconTheme,
+      iconVariant,
+      iconOutput,
+      iconSize,
+      iconView,
     }))
   } catch {}
 }
@@ -385,6 +520,11 @@ function restore() {
     repo.value = params.get('repo') ?? ''
     format.value = Object.hasOwn(formats, params.get('format') ?? '') ? params.get('format')! : 'og'
     scale.value = /^[123]$/.test(params.get('scale') ?? '') ? params.get('scale')! : '1'
+    if (iconThemes.includes(params.get('theme') as AppIconTheme)) iconTheme = params.get('theme') as AppIconTheme
+    if (iconVariants.includes(params.get('variant') as AppIconVariant)) iconVariant = params.get('variant') as AppIconVariant
+    if (iconOutputs.includes(params.get('output') as AppIconOutput)) iconOutput = params.get('output') as AppIconOutput
+    const rawSize = Number(params.get('size'))
+    if (iconSizes.includes(rawSize as AppIconSize)) iconSize = rawSize as AppIconSize
     Object.assign(manual, example)
     overrides = {}
     source = undefined
@@ -392,8 +532,8 @@ function restore() {
       const value = params.get(key)
       if (value !== null) (params.has('repo') ? overrides : manual)[key] = value
     }
-    updateOutputSpec()
     updatePreviewMode(false)
+    syncFormatUI()
     mode(params.has('repo'))
     remember()
     history.replaceState(null, '', location.pathname + location.search)
@@ -412,6 +552,11 @@ function restore() {
         if (state.copyKind && ['url', 'md', 'heading', 'html'].includes(state.copyKind)) {
           copyKind.value = state.copyKind
         }
+        if (iconThemes.includes(state.iconTheme)) iconTheme = state.iconTheme
+        if (iconVariants.includes(state.iconVariant)) iconVariant = state.iconVariant
+        if (iconOutputs.includes(state.iconOutput)) iconOutput = state.iconOutput
+        if (iconSizes.includes(state.iconSize)) iconSize = state.iconSize
+        if (['square', 'rounded', 'circle', 'sizes'].includes(state.iconView)) iconView = state.iconView
         Object.assign(manual, example)
         if (state.manual && typeof state.manual === 'object') {
           for (const key of keys) {
@@ -426,14 +571,12 @@ function restore() {
         }
         updatePreviewMode(Boolean(state.thumb))
         source = undefined
-        updateOutputSpec()
+        syncFormatUI()
         mode(state.mode === 'github')
         restored = true
       }
     }
-  } catch {
-    // Ignore corrupted storage and fall back to defaults.
-  }
+  } catch {}
 
   if (!restored) {
     Object.assign(manual, example)
@@ -442,14 +585,15 @@ function restore() {
     repo.value = ''
     format.value = 'og'
     scale.value = '1'
-    updateOutputSpec()
     updatePreviewMode(false)
+    syncFormatUI()
     mode(false)
   }
 }
 
 function enableExport(ready: boolean) {
-  get<HTMLButtonElement>('download').disabled = !ready
+  downloadBtn.disabled = !ready
+  bundleBtn.disabled = !ready || bundleBusy
   const jsonBtn = document.querySelector<HTMLButtonElement>('[data-copy="json"]')
   if (jsonBtn) jsonBtn.disabled = !ready
 }
@@ -458,17 +602,9 @@ function enableCopy(ready: boolean) {
   copyAction.disabled = !ready
 }
 
-function currentImageURL(): string | null {
-  if (!input('title').value.trim()) return null
-  const name = parseRepository(repo.value)
-  if (github && !name) return null
-  const target = new URL('/' + (github ? name : 'manual'), location.origin)
-  target.search = options().toString()
-  return target.href
-}
-
 function clearPreview() {
   photo.hidden = true
+  sizesStrip.hidden = true
   renderedFormat = null
   renderedKey = ''
   get('file').textContent = ''
@@ -477,14 +613,25 @@ function clearPreview() {
   get('metrics').replaceChildren()
 }
 
+function currentImageURL(): string | null {
+  const titleVal = input('title').value.trim()
+  if (!titleVal) return null
+  if (isIconFormat() && titleVal.length > ICON_TITLE_MAX_LENGTH) return null
+  const name = parseRepository(repo.value)
+  if (github && !name) return null
+  const target = new URL('/' + (github ? name : 'manual'), location.origin)
+  target.search = options().toString()
+  return target.href
+}
+
 function schedule(delay = 0) {
   window.clearTimeout(timer)
   active?.abort()
   const controller = active = new AbortController()
   const nextFormat = format.value as Format
-  const sameFormatVisible = !photo.hidden && renderedFormat === nextFormat && Boolean(objectURL)
+  const sameFormatVisible = renderedFormat === nextFormat && Boolean(objectURL)
 
-  // Never allow stale PNG bytes to be downloaded or inspected as JSON while updating.
+  // Never allow stale asset bytes to be downloaded or inspected as JSON while updating.
   enableExport(false)
   const pendingUrl = currentImageURL()
   if (pendingUrl) imageURL = pendingUrl
@@ -495,7 +642,9 @@ function schedule(delay = 0) {
     ? 'Looking up repository…'
     : sameFormatVisible ? 'Updating…' : 'Rendering image…'
   stage.classList.toggle('is-updating', sameFormatVisible)
-  if (!sameFormatVisible) clearPreview()
+  if (!sameFormatVisible) {
+    clearPreview()
+  }
   stageActions.hidden = true
   retryBtn.hidden = true
   switchManualBtn.hidden = true
@@ -556,11 +705,20 @@ async function update(signal: AbortSignal) {
       status.textContent = 'Rendering image…'
     }
   }
-  if (!input('title').value.trim()) {
+  const titleVal = input('title').value.trim()
+  if (!titleVal) {
     stage.classList.remove('is-updating')
     clearPreview()
     enableCopy(false)
     status.textContent = 'Enter a title to render the image.'
+    return
+  }
+  if (isIconFormat() && titleVal.length > ICON_TITLE_MAX_LENGTH) {
+    stage.classList.remove('is-updating')
+    clearPreview()
+    enableCopy(false)
+    status.classList.add('error')
+    status.textContent = `Product name must be ${ICON_TITLE_MAX_LENGTH} characters or fewer for application icons.`
     return
   }
 
@@ -569,24 +727,34 @@ async function update(signal: AbortSignal) {
   imageURL = path.href
   enableCopy(true)
   const fields = parseOptions(path.searchParams)
-  const renderInput = {
-    title: '',
-    description: '',
-    url: '',
-    ...(github ? source : undefined),
-    ...fields,
-  }
+  const renderInput: AnyRenderInput = fields.format === 'icon'
+    ? {
+        format: 'icon',
+        title: fields.title ?? source?.title ?? titleVal,
+        theme: fields.theme,
+        variant: fields.variant,
+        output: fields.output,
+        size: fields.size,
+      }
+    : {
+        title: '',
+        description: '',
+        url: '',
+        ...(github ? source : undefined),
+        ...fields,
+      }
   const nextKey = JSON.stringify(renderInput)
-  if (nextKey === renderedKey && !photo.hidden && objectURL) {
+  if (nextKey === renderedKey && objectURL && renderedFormat === fields.format) {
     stage.classList.remove('is-updating')
     status.textContent = ''
+    applyPreviewVisibility()
     enableExport(true)
     return
   }
-  const buffer = await preview(renderInput)
-  const blob = new Blob([buffer], { type: 'image/png' })
+
+  const result = await previewAsset(renderInput)
   signal.throwIfAborted()
-  const json = readDescriptionChunk(buffer)
+  const blob = new Blob([result.bytes], { type: result.contentType })
   const nextObjectURL = URL.createObjectURL(blob)
   // Decode offscreen so the swap is atomic with zero blank frame flash.
   const loader = new Image()
@@ -595,24 +763,44 @@ async function update(signal: AbortSignal) {
     await loader.decode()
   } catch {
     URL.revokeObjectURL(nextObjectURL)
-    throw new Error('Could not display the PNG. Try rendering again.')
+    throw new Error('Could not display the image. Try rendering again.')
   }
   if (signal.aborted) {
     URL.revokeObjectURL(nextObjectURL)
     return
   }
+
   get('metrics').replaceChildren()
-  inspect(json)
+  if (fields.format === 'icon' && result.spec) {
+    inspectIcon(result.spec)
+  } else {
+    inspect(readDescriptionChunk(result.bytes))
+  }
+
   const previousURL = objectURL
-  photo.src = objectURL = nextObjectURL
-  photo.alt = input('title').value + ' • ' + format.selectedOptions[0]!.text
-  photo.hidden = false
-  if (previousURL) URL.revokeObjectURL(previousURL)
+  objectURL = nextObjectURL
+  renderedContentType = result.contentType
   renderedFormat = fields.format
   renderedKey = nextKey
+  photo.src = nextObjectURL
+  photo.alt = titleVal + ' • ' + format.selectedOptions[0]!.text
+  size64.src = size60.src = size48.src = nextObjectURL
+  size64.alt = `${titleVal} at 64 pixels`
+  size60.alt = `${titleVal} at 60 pixels`
+  size48.alt = `${titleVal} at 48 pixels`
+  if (previousURL) URL.revokeObjectURL(previousURL)
+
   stage.classList.remove('is-updating')
-  const view = new DataView(buffer)
-  get('file').textContent = 'PNG · ' + view.getUint32(16) + ' × ' + view.getUint32(20) + ' px · ' + (blob.size / 1024).toFixed(1) + ' KiB'
+  applyPreviewVisibility()
+
+  if (fields.format === 'icon') {
+    const ext = fields.output === 'svg' ? 'SVG' : 'PNG'
+    const dims = fields.output === 'svg' ? '1024 viewBox' : `${fields.size} × ${fields.size} px`
+    get('file').textContent = `${ext} · ${dims} · ${(blob.size / 1024).toFixed(1)} KiB`
+  } else {
+    const view = new DataView(result.bytes)
+    get('file').textContent = 'PNG · ' + view.getUint32(16) + ' × ' + view.getUint32(20) + ' px · ' + (blob.size / 1024).toFixed(1) + ' KiB'
+  }
   status.textContent = ''
   enableExport(true)
 }
@@ -632,11 +820,57 @@ function readDescriptionChunk(buffer: ArrayBuffer) {
   throw new Error('This response is missing the PNG construction data.')
 }
 
+function groupMetrics(title: string, ...rows: string[]) {
+  const list = document.createElement('dl')
+  const heading = document.createElement('dt')
+  heading.textContent = title
+  list.append(heading)
+  for (const row of rows) {
+    const item = document.createElement('dd')
+    item.textContent = row
+    list.append(item)
+  }
+  get('metrics').append(list)
+}
+
+function inspectIcon(spec: AppIconLayoutSpec) {
+  raw.textContent = JSON.stringify(spec, null, 2)
+  if (spec.text.usedFallbackTier) {
+    fitWarningText.textContent = `Fallback title size used: ${spec.text.size} px (canonical 208 px)`
+    fitWarning.hidden = false
+  } else {
+    fitWarning.hidden = true
+  }
+  groupMetrics('Canvas',
+    spec.canvas.join(' × ') + (spec.output === 'svg' ? ' viewBox' : ' px'),
+    'Grid ' + spec.grid,
+    'Theme ' + spec.theme + ' · ' + spec.variant)
+  groupMetrics('Layout box',
+    'Inset ' + spec.layoutBox.inset + ' px',
+    spec.layoutBox.width + ' × ' + spec.layoutBox.height + ' px')
+  groupMetrics('AS monogram',
+    spec.monogram.width + ' × ' + spec.monogram.height + ' px',
+    'Origin (' + spec.monogram.x + ', ' + spec.monogram.y + ')')
+  groupMetrics('Typography',
+    spec.text.fontFamily + ' ' + spec.text.fontWeight + ' · ' + spec.text.size + ' px',
+    'Lines: ' + spec.text.lines.join(' / '),
+    'Widths: ' + spec.text.lineWidths.join(', '))
+  if (spec.maskableTransform) {
+    groupMetrics('Maskable safe zone',
+      'Scale ' + spec.maskableTransform.scale,
+      'Shift (' + spec.maskableTransform.offsetX + ', ' + spec.maskableTransform.offsetY + ')',
+      'Safe circle r = ' + spec.maskableTransform.safeCircleRadius + ' px')
+  }
+  groupMetrics('Colors',
+    'background ' + spec.colors.background,
+    'monogram ' + spec.colors.monogram,
+    'title ' + spec.colors.title)
+}
+
 function inspect(json: string) {
   const spec = JSON.parse(json)
   raw.textContent = JSON.stringify(spec, null, 2)
 
-  // Warn clearly before export if any text block was truncated.
   const truncatedFields: string[] = []
   if (spec.text?.title?.truncated) truncatedFields.push('title')
   if (spec.text?.description?.truncated) truncatedFields.push('description')
@@ -648,36 +882,24 @@ function inspect(json: string) {
     fitWarning.hidden = true
   }
 
-  function group(title: string, ...rows: string[]) {
-    const list = document.createElement('dl')
-    const heading = document.createElement('dt')
-    heading.textContent = title
-    list.append(heading)
-    for (const row of rows) {
-      const item = document.createElement('dd')
-      item.textContent = row
-      list.append(item)
-    }
-    get('metrics').append(list)
-  }
   const { regions, artwork, typography, text } = spec
   const percent = (value: number) => (100 * value).toFixed(2) + '%'
-  group('Canvas', spec.canvas.join(' × ') + ' px · ' + spec.aspectRatio,
+  groupMetrics('Canvas', spec.canvas.join(' × ') + ' px · ' + spec.aspectRatio,
     'Editorial ' + regions.content.width + ' px · ' + percent(regions.content.width / spec.canvas[0]),
     'Artwork ' + regions.graphic.width + ' px · ' + percent(regions.graphic.width / spec.canvas[0]))
-  group('Chromatic area', artwork.areas.chromatic + ' px²',
+  groupMetrics('Chromatic area', artwork.areas.chromatic + ' px²',
     'Primary ' + percent(artwork.resolvedRatios.primaryShare),
     'Secondary ' + percent(artwork.resolvedRatios.secondaryShare))
-  group('Typography · design pixels',
+  groupMetrics('Typography · design pixels',
     typography.display + ' · ' + text.title.size + ' px' + (text.title.truncated ? ' (truncated)' : ''),
     'Line widths ' + text.title.lineWidths.join(', '),
     ...(text.description ? ['Description ' + text.description.size + ' px · ' + text.description.lines.length + ' line(s)' + (text.description.truncated ? ' (truncated)' : '')] : []),
     ...(text.url ? ['Website ' + text.url.size + ' px' + (text.url.truncated ? ' (truncated)' : '')] : []))
-  group('Fibonacci spacing', spec.spacingScale.join(' · '), 'Design canvas ' + spec.designCanvas.join(' × '))
-  group('Rectangles · origin, size, area',
+  groupMetrics('Fibonacci spacing', spec.spacingScale.join(' · '), 'Design canvas ' + spec.designCanvas.join(' × '))
+  groupMetrics('Rectangles · origin, size, area',
     ...artwork.rectangles.map((r: { id: string; x: number; y: number; width: number; height: number; area: number }) =>
       r.id + ' (' + r.x + ', ' + r.y + ') ' + r.width + '×' + r.height + ' · ' + r.area + ' px²'))
-  group('Brand colors', ...Object.entries(spec.colorsOklch).map(([key, value]) => key + ' ' + value))
+  groupMetrics('Brand colors', ...Object.entries(spec.colorsOklch).map(([key, value]) => key + ' ' + value))
 }
 
 function changed(delay = 0) {
@@ -741,15 +963,51 @@ repo.onkeydown = (event) => {
   }
 }
 
-// Keep focus on the combobox for pointer and keyboard selection alike.
 suggestionsEl.onmousedown = event => event.preventDefault()
 repo.onblur = closeSuggestions
 
 for (const control of [format, scale]) {
   control.onchange = () => {
-    updateOutputSpec()
+    syncFormatUI()
     changed(0)
   }
+}
+
+iconOutputEl.onchange = () => {
+  iconOutput = iconOutputEl.value as AppIconOutput
+  syncFormatUI()
+  changed(0)
+}
+
+iconSizeEl.onchange = () => {
+  iconSize = Number(iconSizeEl.value) as AppIconSize
+  updateOutputSpec()
+  changed(0)
+}
+
+for (const t of iconThemes) {
+  get('theme-' + t).onclick = () => {
+    if (iconTheme !== t) {
+      iconTheme = t
+      syncFormatUI()
+      changed(0)
+    }
+  }
+}
+
+for (const v of iconVariants) {
+  get('variant-' + v).onclick = () => {
+    if (iconVariant !== v) {
+      iconVariant = v
+      iconSize = v === 'maskable' ? 512 : 1024
+      syncFormatUI()
+      changed(0)
+    }
+  }
+}
+
+for (const v of ['square', 'rounded', 'circle', 'sizes'] as const) {
+  get('icon-view-' + v).onclick = () => updateIconView(v)
 }
 
 copyKind.onchange = () => remember()
@@ -780,6 +1038,14 @@ get('view-thumb').onclick = () => {
 get('reset').onclick = () => {
   overrides = {}
   if (!github) Object.assign(manual, example)
+  if (isIconFormat()) {
+    iconTheme = 'dark'
+    iconVariant = 'standard'
+    iconOutput = 'png'
+    iconSize = 1024
+    iconView = 'square'
+  }
+  syncFormatUI()
   fill()
   changed(0)
 }
@@ -791,27 +1057,63 @@ switchManualBtn.onclick = () => {
   remember()
 }
 
-get('download').onclick = () => {
+downloadBtn.onclick = () => {
   const link = document.createElement('a')
-  link.download = input('title').value.replace(/[^a-z0-9_-]+/gi, '-') + '-' + format.value + '.png'
+  const slug = slugifyIconName(input('title').value)
+  if (isIconFormat()) {
+    const ext = renderedContentType.includes('svg') ? 'svg' : 'png'
+    const suffix = iconVariant === 'maskable' ? '-maskable' : ''
+    const sizePart = ext === 'svg' ? '' : `-${iconSize}`
+    link.download = `${slug}-${iconTheme}${suffix}${sizePart}.${ext}`
+  } else {
+    link.download = `${slug}-${format.value}.png`
+  }
   link.href = objectURL
   link.click()
-  showNotice('Downloaded PNG')
+  showNotice(renderedContentType.includes('svg') ? 'Downloaded SVG' : 'Downloaded PNG')
+}
+
+bundleBtn.onclick = async () => {
+  const titleVal = input('title').value.trim()
+  if (!titleVal || bundleBusy) return
+  bundleBusy = true
+  bundleBtn.disabled = true
+  bundleLabel.textContent = 'Building bundle…'
+  try {
+    const { zip, slug } = await buildIconBundle(titleVal)
+    const blob = new Blob([zip], { type: 'application/zip' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.download = `${slug}-app-icons.zip`
+    link.href = url
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    showNotice('Downloaded app icon bundle (.zip)')
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : 'Could not build bundle.')
+  } finally {
+    bundleBusy = false
+    bundleLabel.textContent = 'Download bundle (.zip)'
+    bundleBtn.disabled = downloadBtn.disabled
+  }
 }
 
 async function copySelected(kind: string) {
   const alt = input('title').value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const markdown = '![' + alt.replace(/[\\[\]]/g, '\\$&') + '](' + imageURL + ')'
+  const iconHtml = iconSize === 180 && iconOutput === 'png' && iconVariant === 'standard'
+    ? '<link rel="apple-touch-icon" sizes="180x180" href="' + imageURL.replaceAll('&', '&amp;') + '">'
+    : '<img src="' + imageURL.replaceAll('&', '&amp;') + '" alt="' + alt.replaceAll('"', '&quot;') + '">'
   const choices: Record<string, string> = {
     url: imageURL,
     md: markdown,
     heading: '# ' + markdown,
-    html: '<img src="' + imageURL.replaceAll('&', '&amp;') + '" alt="' + alt.replaceAll('"', '&quot;') + '">',
+    html: isIconFormat() ? iconHtml : '<img src="' + imageURL.replaceAll('&', '&amp;') + '" alt="' + alt.replaceAll('"', '&quot;') + '">',
     json: raw.textContent || '',
   }
   try {
     await navigator.clipboard.writeText(choices[kind] ?? '')
-    showNotice(kind === 'json' ? 'Copied PNG metadata' : 'Copied ' + copyKind.selectedOptions[0]!.text)
+    showNotice(kind === 'json' ? 'Copied layout specification' : 'Copied ' + copyKind.selectedOptions[0]!.text)
     if (kind === 'json') {
       const label = get('json-label')
       label.textContent = 'Copied'

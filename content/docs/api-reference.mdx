@@ -6,9 +6,9 @@ icon: Code
 
 ## Request a PNG
 
-Send a public `GET` request to `https://og.amansanoj.com`. No API key is required. A successful request returns `200` with `Content-Type: image/png`. Use `HEAD` to check the headers without downloading the file.
+Send a public `GET` request to `https://og.amansanoj.com`. No API key is required. A successful request returns `200` with `Content-Type: image/png` (or `image/svg+xml; charset=utf-8` when `format=icon&output=svg`). Use `HEAD` to check the headers without downloading the file.
 
-<Tabs items={["Repository", "Manual"]}>
+<Tabs items={["Repository", "Manual", "Application icon"]}>
 <Tab value="Repository">
 ```sh
 curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=banner' -o banner.png
@@ -17,6 +17,13 @@ curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=banner' -o bann
 <Tab value="Manual">
 ```sh
 curl --fail 'https://og.amansanoj.com/manual?title=Field%20notes' -o cover.png
+```
+</Tab>
+<Tab value="Application icon">
+```sh
+curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=icon&size=512' -o icon-512.png
+curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=icon&variant=maskable' -o icon-maskable-512.png
+curl --fail 'https://og.amansanoj.com/amansanoj/og-studio?format=icon&output=svg' -o icon.svg
 ```
 </Tab>
 </Tabs>
@@ -42,17 +49,20 @@ curl -f 'https://og.amansanoj.com/api/meta/amansanoj/og-studio'
 
 ## Image parameters
 
-Use each key once. Unknown keys, control characters and blank titles are rejected. Text limits count UTF-16 code units, so some emoji count twice. Scale changes the output dimensions while preserving layout. At scale 3 the largest canvas is 3840 × 1920.
+Use each key once. Unknown keys, control characters and blank titles are rejected. Text limits count UTF-16 code units, so some emoji count twice.
+
+- **Publication formats (`og`, `banner`, `github`):** accept `title`, `description`, `url` and `scale`. Reject `theme`, `variant`, `output` and `size`. At scale 3 the largest canvas is `3840 × 1920`.
+- **Application icons (`format=icon`):** accept `title` (up to 64 characters), `theme` (`dark` default, `light`), `variant` (`standard` default, `maskable`), `output` (`png` default, `svg`) and `size` (`1024`, `512`, `192`, `180`; default `1024` standard, `512` maskable). Reject `description`, `url`, `scale`, and reject `size` when `output=svg`.
 
 <ImageParameters />
 
-[Open a 2× banner with a custom title](</amansanoj/brand?format=banner&title=Brand&scale=2>)
+[Open a 2× banner with a custom title](</amansanoj/brand?format=banner&title=Brand&scale=2>) · [Open a light application icon SVG](</manual?format=icon&title=OG%20Studio&theme=light&output=svg>)
 
 ## Repository identifiers
 
 Use 1 to 39 ASCII letters, digits or internal single hyphens for an owner. Repository names accept up to 100 letters, digits, periods, underscores or hyphens. A single or double dot cannot be a name.
 
-Reserved owner paths include `api`, `assets`, `_astro` and `manual`. Use manual mode for names that conflict with site routes.
+Reserved owner paths include `api`, `assets`, `_astro`, `manual` and `icons`. Use manual mode for names that conflict with site routes.
 
 ## Caching and limits
 

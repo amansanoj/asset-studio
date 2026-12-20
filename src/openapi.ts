@@ -1,4 +1,4 @@
-import { formats, parameters } from './schema'
+import { formats, iconOutputs, iconSizes, iconThemes, iconVariants, parameters } from './schema'
 
 export const imageParameters = Object.entries(parameters).map(([name, definition]) => ({
   name,
@@ -6,13 +6,23 @@ export const imageParameters = Object.entries(parameters).map(([name, definition
   description: definition.description,
   schema: name === 'format' ? { type: 'string', enum: Object.keys(formats), default: 'og' }
     : name === 'scale' ? { type: 'number', minimum: 0.1, maximum: 3, multipleOf: 0.01, default: 1 }
-      : { type: 'string', maxLength: 'maxLength' in definition ? definition.maxLength : undefined },
+      : name === 'theme' ? { type: 'string', enum: [...iconThemes], default: 'dark' }
+        : name === 'variant' ? { type: 'string', enum: [...iconVariants], default: 'standard' }
+          : name === 'output' ? { type: 'string', enum: [...iconOutputs], default: 'png' }
+            : name === 'size' ? { type: 'integer', enum: [...iconSizes] }
+              : { type: 'string', maxLength: 'maxLength' in definition ? definition.maxLength : undefined },
 }))
 
 const identifier = ['owner', 'repo'].map(name => ({
   name, in: 'path', required: true, schema: { type: 'string' },
 }))
-const image = { description: 'Generated PNG', content: { 'image/png': { schema: { type: 'string', format: 'binary' } } } }
+const image = {
+  description: 'Generated PNG or self-contained SVG (when format=icon and output=svg)',
+  content: {
+    'image/png': { schema: { type: 'string', format: 'binary' } },
+    'image/svg+xml': { schema: { type: 'string' } },
+  },
+}
 const problem = {
   description: 'Request or rendering error',
   content: { 'application/json': { schema: {
@@ -33,9 +43,9 @@ export const openapi = {
   info: { title: 'OG Studio', version: 'current' },
   servers: [{ url: 'https://og.amansanoj.com' }],
   paths: {
-    '/{owner}/{repo}': { get: { summary: 'Render a repository', parameters: [...identifier, ...imageParameters], responses: { 200: image, ...errors } } },
+    '/{owner}/{repo}': { get: { summary: 'Render a repository publication image or application icon', parameters: [...identifier, ...imageParameters], responses: { 200: image, ...errors } } },
     '/manual': { get: {
-      summary: 'Render supplied text',
+      summary: 'Render supplied text as a publication image or application icon',
       parameters: imageParameters.map(field => ({ ...field, required: field.name === 'title' })),
       responses: { 200: image, ...errors },
     } },
@@ -53,7 +63,7 @@ export const openapi = {
         ...errors,
       },
     } },
-    '/api/config': { get: { summary: 'Get format dimensions and parameters', responses: { 200: {
+    '/api/config': { get: { summary: 'Get format dimensions, icon options and parameters', responses: { 200: {
       description: 'Configuration JSON', content: { 'application/json': { schema: { type: 'object' } } },
     } } } },
   },
