@@ -9,7 +9,7 @@ try {
   for (const theme of ['light','dark']) {
     const page = await browser.newPage({colorScheme:theme})
     await page.goto(base+'/')
-    assert.equal(await page.title(),'Overview | Repo OG Generator')
+    assert.equal(await page.title(),'Overview | Aman Sanoj Repo OG Generator')
     const icon = page.locator('[data-brand-favicon-live]')
     assert.equal(await icon.getAttribute('href'),'/assets/favicon-'+theme+'.svg')
     const other = theme === 'light' ? 'dark' : 'light'
@@ -31,6 +31,33 @@ try {
     const errors=[]
     page.on('pageerror',error=>errors.push(error.message))
     const ready = () => page.waitForSelector('#download:enabled')
+    await page.goto(base+'/')
+    const parity = await page.evaluate(() => {
+      const h1 = getComputedStyle(document.querySelector('#nd-page h1'))
+      const h2 = getComputedStyle(document.querySelector('.prose h2'))
+      const p = getComputedStyle(document.querySelector('.prose p'))
+      const root = getComputedStyle(document.documentElement)
+      return {
+        h1Size: h1.fontSize, h1Weight: h1.fontWeight, h1Line: h1.lineHeight,
+        h2Size: h2.fontSize, h2Weight: h2.fontWeight, h2Line: h2.lineHeight,
+        pSize: p.fontSize, pLine: p.lineHeight,
+        idea: root.getPropertyValue('--color-fd-idea').trim(),
+      }
+    })
+    assert.equal(parity.h1Size, '32px')
+    assert.equal(parity.h1Weight, '700')
+    assert.equal(parity.h2Size, '24px')
+    assert.equal(parity.h2Weight, '600')
+    assert.equal(parity.pSize, '16px')
+    assert.equal(parity.pLine, '26.4px')
+    assert.match(parity.idea, /^oklch\((?:38\.42|76\.97)%/)
+    await page.goto(base+'/this-route-does-not-exist/')
+    assert.equal(await page.getByRole('heading', { name: 'Page not found' }).isVisible(), true)
+    assert.equal(await page.getByRole('link', { name: 'Back to overview' }).getAttribute('href'), '/')
+    await page.getByRole('button', { name: 'Search documentation' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'visible' })
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await page.goto(base+'/playground/')
     await ready()
     assert(await page.evaluate(()=>document.body.scrollWidth) <= width)

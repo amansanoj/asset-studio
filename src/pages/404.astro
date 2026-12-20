@@ -1,11 +1,13 @@
 ---
-import Layout from '../Layout.astro'
-import { Docs } from '../components/Docs'
-import { source } from '../source'
-const tree = await source.serializePageTree(source.getPageTree())
+import Layout from "../Layout.astro";
+import { NotFound } from "../components/NotFound";
+import { source } from "../source";
+
+export const prerender = true;
+
+const tree = await source.serializePageTree(source.getPageTree());
 ---
+
 <Layout notFound>
-  <Docs client:load pathname="/404" tree={tree} title="Page not found" full>
-    <a class="text-fd-primary underline" href="/playground/">Open the playground</a>
-  </Docs>
+  <NotFound client:load pathname={Astro.url.pathname} params={Astro.params} tree={tree} />
 </Layout>

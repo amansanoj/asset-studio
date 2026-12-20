@@ -97,7 +97,7 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     fumadocs({
-      collections: { docs: { dir: 'content/docs' } },
+      collections: { docs: { dir: 'content/docs', lastModified: true } },
       components: './src/components/mdx.tsx',
     }),
     sitemap({ filter: url => !/\/404(?:\.html|\/)?$/.test(new URL(url).pathname), serialize: serializeSitemap }),

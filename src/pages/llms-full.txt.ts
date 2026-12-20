@@ -1,7 +1,10 @@
-import { source } from '../source'
+import type { APIRoute } from "astro";
+import { getFullMarkdown } from "../source";
 
-export async function GET() {
-  const pages = await Promise.all(source.getPages().map(async page =>
-    '# ' + page.data.title + '\n\n' + await page.data.getText('processed')))
-  return new Response(pages.join('\n\n---\n\n'), {headers:{'Content-Type':'text/plain; charset=utf-8'}})
-}
+export const prerender = true;
+
+export const GET: APIRoute = async () => {
+  return new Response(await getFullMarkdown(), {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+};

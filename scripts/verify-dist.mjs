@@ -2,50 +2,133 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import {dynamic} from '../src/routes.mjs'
+import { dynamic } from '../src/routes.mjs'
+import { parseOptions } from '../src/schema.ts'
 
-const read = name => readFileSync(join('dist',name),'utf8')
+const read = (name) => readFileSync(join('dist', name), 'utf8')
 const origin = 'https://og.amansanoj.com'
+const siteBrand = 'Aman Sanoj Repo OG Generator'
+const siteName = 'amansanoj/repo-og-generator'
 const map = read('sitemap-0.xml')
-const files = readdirSync('dist',{recursive:true}).filter(file=>file.endsWith('index.html'))
+const files = readdirSync('dist', { recursive: true }).filter((file) => file.endsWith('index.html'))
 const titles = new Set()
-for (const path of ['/robots.txt','/favicon.svg','/sitemap-index.xml','/_astro/test.js','/og-home.png','/assets/favicon-light.svg','/single']) assert(!dynamic(path),path)
-for (const path of ['/manual','/org/project','/api/config','/api/repos','/api/meta/org/project']) assert(dynamic(path),path)
-assert(files.length>=7)
+const descriptions = new Set()
+
+function getMeta(html, attr, key) {
+  const re = new RegExp(`<meta\\s+${attr}="${key}"\\s+content="([^"]*)"`, 'i')
+  const m = html.match(re)
+  if (m) return m[1]
+  const reRev = new RegExp(`<meta\\s+content="([^"]*)"\\s+${attr}="${key}"`, 'i')
+  return html.match(reRev)?.[1]
+}
+
+function getLink(html, rel, type) {
+  const typeClause = type ? `(?=[^>]*type="${type}")` : ''
+  const re = new RegExp(`<link\\s+${typeClause}[^>]*rel="${rel}"[^>]*href="([^"]*)"`, 'i')
+  const m = html.match(re)
+  if (m) return m[1]
+  const reRev = new RegExp(`<link\\s+${typeClause}[^>]*href="([^"]*)"[^>]*rel="${rel}"`, 'i')
+  return html.match(reRev)?.[1]
+}
+
+for (const path of ['/robots.txt', '/favicon.svg', '/sitemap-index.xml', '/_astro/test.js', '/og-home.png', '/assets/favicon-light.svg', '/single', '/api/openapi.json', '/api/search.json']) {
+  assert(!dynamic(path), path)
+}
+for (const path of ['/manual', '/org/project', '/api/config', '/api/repos', '/api/meta/org/project']) {
+  assert(dynamic(path), path)
+}
+assert(files.length >= 8)
+
 for (const file of files) {
   const html = read(file)
-  const url = origin+'/'+file.slice(0,-10)
-  assert(map.includes('<loc>'+url+'</loc>'),url)
-  assert(html.includes('rel="canonical" href="'+url+'"'),file)
+  const url = origin + '/' + file.slice(0, -10)
+  const slug = file === 'index.html' ? '' : file.slice(0, -11)
+  const expectedMd = origin + '/' + (slug || 'index') + '.md'
+
+  assert(map.includes('<loc>' + url + '</loc>'), url)
+  assert.equal(getLink(html, 'canonical'), url, file)
+  assert.equal(getMeta(html, 'name', 'robots'), 'index, follow', file)
+
   const title = html.match(/<title>([^<]+)<\/title>/)?.[1]
-  assert(title && !titles.has(title),file)
+  assert(title && title.endsWith(' | ' + siteBrand), `Unexpected title in ${file}: ${title}`)
+  assert(!titles.has(title), `Duplicate title in ${file}: ${title}`)
   titles.add(title)
-  for (const tag of ['name="description"', 'property="og:image:alt"', 'name="twitter:card"', 'application/ld+json', 'id="nd-page"']) assert(html.includes(tag),tag)
-  assert(!html.includes('fonts.googleapis.com'))
-  assert(html.includes('/assets/favicon-light.svg') && html.includes('/assets/favicon-dark.svg'))
-  assert(html.includes('aria-label="Open Search"'),file)
-  assert(html.includes('id="fd-spacious-layout"'),file)
-  assert.equal(html.includes('id="publication"'), file === 'playground/index.html',file)
-  const image = new URL(html.match(/property="og:image" content="([^"]+)"/)[1])
-  assert.equal(image.origin, origin)
-  const png = readFileSync(join('dist',image.pathname))
-  assert.equal(png.readUInt32BE(16),1200)
-  assert.equal(png.readUInt32BE(20),630)
-  assert(png.includes('tEXtDescription'))
-  for (const [,link] of html.matchAll(/(?:href|src)="([/#][^"]*)"/g)) {
-    const {pathname,hash} = new URL(link,url)
-    if (dynamic(pathname) && !existsSync(join('dist',pathname))) continue
-    const target = pathname.endsWith('/') || !pathname.includes('.') ? join(pathname,'index.html') : pathname
-    assert(existsSync(join('dist',target)),link)
-    if(hash) assert(read(target).includes('id="'+hash.slice(1)+'"'),link)
+
+  const desc = getMeta(html, 'name', 'description')
+  assert(desc && !descriptions.has(desc), `Missing or duplicate description in ${file}`)
+  descriptions.add(desc)
+  assert.equal(getMeta(html, 'property', 'og:description'), desc, file)
+  assert.equal(getMeta(html, 'name', 'twitter:description'), desc, file)
+  assert.equal(getMeta(html, 'property', 'og:site_name'), siteName, file)
+  assert.equal(getMeta(html, 'property', 'og:url'), url, file)
+  assert.equal(getLink(html, 'alternate', 'text/plain'), origin + '/llms.txt', file)
+  assert.equal(getLink(html, 'alternate', 'text/markdown'), expectedMd, file)
+
+  for (const tag of ['property="og:image:alt"', 'name="twitter:card"', 'name="twitter:image:alt"', 'application/ld+json', 'id="nd-page"']) {
+    assert(html.includes(tag), `${file} missing ${tag}`)
+  }
+  const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i)
+  const ld = JSON.parse(ldMatch[1])
+  assert.equal(ld['@graph'][0]?.name, siteBrand, file)
+  assert.equal(ld['@graph'][0]?.alternateName, siteName, file)
+
+  assert(!html.includes('fonts.googleapis.com'), file)
+  assert(html.includes('/assets/favicon-light.svg') && html.includes('/assets/favicon-dark.svg'), file)
+  assert(html.includes('aria-label="Open Search"'), file)
+  assert(html.includes('id="fd-spacious-layout"'), file)
+  assert.equal(html.includes('id="publication"'), file === 'playground/index.html', file)
+
+  const image = new URL(getMeta(html, 'property', 'og:image'))
+  assert.equal(image.origin, origin, file)
+  assert.equal(getMeta(html, 'name', 'twitter:image'), image.href, file)
+  const png = readFileSync(join('dist', image.pathname))
+  assert.equal(png.readUInt32BE(16), 1200, file)
+  assert.equal(png.readUInt32BE(20), 630, file)
+  assert(png.includes('tEXtDescription'), file)
+
+  for (const [, rawLink] of html.matchAll(/(?:href|src)="([/#][^"]*)"/g)) {
+    const link = rawLink.replaceAll('&amp;', '&')
+    const parsed = new URL(link, url)
+    if (parsed.pathname === '/manual') {
+      parseOptions(parsed.searchParams)
+      continue
+    }
+    if (dynamic(parsed.pathname) && !existsSync(join('dist', parsed.pathname))) continue
+    const target = parsed.pathname.endsWith('/') || !parsed.pathname.includes('.') ? join(parsed.pathname, 'index.html') : parsed.pathname
+    assert(existsSync(join('dist', target)), `${file} broken link: ${link}`)
+    if (parsed.hash) assert(read(target).includes('id="' + parsed.hash.slice(1) + '"'), `${file} broken hash: ${link}`)
   }
 }
-assert(read('robots.txt').includes(origin+'/sitemap-index.xml'))
-assert(read('404.html').includes('noindex'))
-assert(read('favicon.svg')===readFileSync('node_modules/@amansanoj/brand/assets/logo.svg','utf8'))
-assert(read('api/search.json').includes('Quickstart'))
-assert(read('llms.mdx/api-reference.md').startsWith('# API reference'))
+
+assert(read('robots.txt').includes(origin + '/sitemap-index.xml'))
+assert(!existsSync(join('dist', 'llms.mdx')), 'Retired /llms.mdx/ directory must not exist')
+
+const notFound = read('404.html')
+assert.equal(getMeta(notFound, 'name', 'robots'), 'noindex, follow')
+assert(!getLink(notFound, 'canonical'), '404 must not declare canonical')
+assert(!getMeta(notFound, 'property', 'og:title'), '404 must not declare og:title')
+assert(!getLink(notFound, 'alternate', 'text/markdown'), '404 must not declare markdown alternate')
+assert.equal(getMeta(notFound, 'property', 'og:image'), origin + '/og-home.png')
+assert.equal(getMeta(notFound, 'name', 'twitter:image'), origin + '/og-home.png')
+assert(notFound.includes('Page not found') && notFound.includes('Back to overview') && notFound.includes('Search documentation'))
+
+assert(read('favicon.svg') === readFileSync('node_modules/@amansanoj/brand/assets/logo.svg', 'utf8'))
+
+const searchRaw = read('api/search.json')
+assert(searchRaw.includes('Quickstart'))
+assert(!searchRaw.includes('<ImageParameters'), 'Raw JSX component tag leaked into search.json')
+
+const llmsTxt = read('llms.txt')
+assert(llmsTxt.includes(origin + '/llms-full.txt'))
+assert(llmsTxt.includes(origin + '/api-reference.md'))
+assert(!llmsTxt.includes('/llms.mdx/'))
+
+const llmsFull = read('llms-full.txt')
+assert(!llmsFull.includes('<ImageParameters'), 'Unexpanded <ImageParameters /> in llms-full.txt')
+assert(read('api-reference.md').startsWith('# API reference'))
+assert(!read('api-reference.md').includes('<ImageParameters'))
+
 const spec = JSON.parse(read('api/openapi.json'))
 assert.equal(spec.openapi, '3.1.0')
 assert(spec.paths['/manual'].get.responses['200'].content['image/png'])
-console.log('Verified routes, links, metadata and images on',files.length,'indexable pages')
+console.log('Verified routes, links, metadata, machine-readable endpoints and images on', files.length, 'indexable pages')

@@ -8,9 +8,11 @@ import '@fontsource/instrument-sans/latin-500.css'
 import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
 import {
+  DEFAULT_OG_IMAGE_PATH,
   LLMS_INDEX_URL,
   OG_IMAGE_HEIGHT,
   OG_IMAGE_WIDTH,
+  SITE_ORIGIN,
   type PageSeo,
 } from "./seo";
 import "./styles/global.css";
@@ -18,6 +20,7 @@ import "./styles/global.css";
 type Props = { seo: PageSeo; notFound?: never } | { notFound: true; seo?: never };
 
 const { seo } = Astro.props;
+const defaultOgImageUrl = new URL(DEFAULT_OG_IMAGE_PATH, SITE_ORIGIN).toString();
 const jsonLd = seo ? JSON.stringify(seo.structuredData).replace(/</g, "\\u003c") : undefined;
 ---
 
@@ -25,7 +28,7 @@ const jsonLd = seo ? JSON.stringify(seo.structuredData).replace(/</g, "\\u003c")
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>{seo?.searchTitle ?? "Page not found | Repo OG Generator"}</title>
+    <title>{seo?.searchTitle ?? "Page not found | Aman Sanoj Repo OG Generator"}</title>
     <meta name="robots" content={seo ? "index, follow" : "noindex, follow"} />
     {seo && (
       <>
@@ -52,7 +55,7 @@ const jsonLd = seo ? JSON.stringify(seo.structuredData).replace(/</g, "\\u003c")
       media="(prefers-color-scheme: dark)"
       data-brand-favicon="dark"
     />
-    {seo && (
+    {seo ? (
       <>
         <meta property="og:type" content={seo.ogType} />
         <meta property="og:locale" content="en_US" />
@@ -74,8 +77,17 @@ const jsonLd = seo ? JSON.stringify(seo.structuredData).replace(/</g, "\\u003c")
         <meta name="twitter:image:alt" content={seo.ogImageAlt} />
         <script type="application/ld+json" set:html={jsonLd} />
       </>
+    ) : (
+      <>
+        <meta property="og:image" content={defaultOgImageUrl} />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content={String(OG_IMAGE_WIDTH)} />
+        <meta property="og:image:height" content={String(OG_IMAGE_HEIGHT)} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content={defaultOgImageUrl} />
+      </>
     )}
-    <style is:inline set:html={tokensCSS.replace(/^@import .*$/m,'')} />
+    <style is:inline set:html={tokensCSS.replace(/^@import .*$/m, '')} />
     <script is:inline>
       (() => {
         const applyTheme = () => {

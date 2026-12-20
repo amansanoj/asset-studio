@@ -22,7 +22,7 @@ export default function DefaultSearchDialog(props: SharedProps) {
       <SearchDialogContent>
         <SearchDialogHeader>
           <SearchDialogIcon />
-          <SearchDialogInput placeholder="Search documentation…" />
+          <SearchDialogInput placeholder="Search documentation, API, formats…" />
           <SearchDialogClose />
         </SearchDialogHeader>
         <SearchDialogList />

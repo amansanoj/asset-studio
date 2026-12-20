@@ -1,7 +1,7 @@
 .studio {
   --line: color-mix(in srgb, var(--foreground) 14%, transparent);
   --edge: color-mix(in srgb, var(--foreground) 38%, transparent);
-  --warn: color-mix(in srgb, var(--foreground) 72%, var(--primary));
+  --warn: var(--warning);
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
@@ -56,8 +56,8 @@
 .studio .bar-actions { display: flex; align-items: center; gap: 4px }
 .studio h2, .studio h3 {
   margin: 0;
-  font: 600 22px/1.2 var(--font-display);
-  letter-spacing: -.03em;
+  font: 600 20px/1.35 var(--font-display);
+  letter-spacing: -.02em;
 }
 .studio .section-label { font-size: 16px; font-weight: 600 }
 .studio h3 { font-size: 16px }

@@ -732,11 +732,17 @@ async function copySelected(kind: string) {
   }
   try {
     await navigator.clipboard.writeText(choices[kind] ?? '')
-    showNotice('Copied to clipboard')
     if (kind !== 'json') {
       copyLabel.textContent = 'Copied'
       window.clearTimeout(copyTimer)
       copyTimer = window.setTimeout(() => { copyLabel.textContent = 'Copy' }, 1800)
+    } else if (jsonCopyBtn) {
+      const original = jsonCopyBtn.lastChild?.textContent ?? 'Copy JSON'
+      if (jsonCopyBtn.lastChild) jsonCopyBtn.lastChild.textContent = 'Copied'
+      window.clearTimeout(copyTimer)
+      copyTimer = window.setTimeout(() => {
+        if (jsonCopyBtn.lastChild) jsonCopyBtn.lastChild.textContent = original
+      }, 1800)
     }
   } catch {
     showNotice('Allow clipboard access to copy.')
@@ -750,6 +756,9 @@ if (jsonCopyBtn) jsonCopyBtn.onclick = () => void copySelected('json')
 window.addEventListener('hashchange', () => {
   if (location.hash.includes('=')) restore()
 })
+
+// Warm up Geist Sans 600 used inside the collapsed metadata inspector so offline inspection needs zero fetches.
+void document.fonts?.load('600 13px "Geist Sans"')
 
 restore()
 

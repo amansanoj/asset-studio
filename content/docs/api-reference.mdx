@@ -4,8 +4,6 @@ description: "Build public image URLs, check metadata and handle errors from the
 icon: Code
 ---
 
-<Card title="OpenAPI contract" description="Machine-readable image and metadata endpoints" href="/api/openapi.json" />
-
 ## Endpoints
 
 Use GET without credentials. HEAD returns the corresponding headers without a body. Successful image requests return 200 with image/png. Metadata and configuration return JSON.
@@ -17,6 +15,8 @@ Use GET without credentials. HEAD returns the corresponding headers without a bo
 | /api/meta/\{owner\}/\{repo\} | Public owner, title, description and URL fields. |
 | /api/repos | Discover public repositories by `owner` or search `q` with `page` and `per_page`. |
 | /api/config | Supported formats, dimensions and query parameters. |
+
+<Card title="OpenAPI contract" description="Machine-readable image, metadata and discovery endpoints" href="/api/openapi.json" />
 
 <Tabs items={["Repository", "Manual"]}>
 <Tab value="Repository">
@@ -43,7 +43,7 @@ Use each key once. Unknown keys, control characters and blank titles are rejecte
 
 Use 1 to 39 ASCII letters, digits or internal single hyphens for an owner. Repository names accept up to 100 letters, digits, periods, underscores or hyphens. A single or double dot cannot be a name.
 
-Reserved owner paths include api, docs, assets, _astro. Use manual mode for names that conflict with site routes.
+Reserved owner paths include `api`, `assets`, `_astro` and `manual`. Use manual mode for names that conflict with site routes.
 
 ## Errors and retries
 
@@ -53,7 +53,7 @@ Check HTTP status before reading an image. API errors return JSON with a human-r
 | --- | --- |
 | 400 | Check required fields, parameter limits and number syntax. |
 | 404 | Check the URL and verify public access to the repository. |
-| 405 | Switch to GET. |
+| 405 | Switch to GET or HEAD. |
 | 414 | Shorten the URL to at most 4096 characters. |
 | 429 | Wait for the GitHub request limit to reset. Honor Retry-After. |
 | 500 | Try a shorter manual title. Report persistent rendering errors. |

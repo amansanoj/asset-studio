@@ -1,27 +1,42 @@
+import {
+  DEFAULT_OG_IMAGE_PATH,
+  LLMS_INDEX_URL,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  SITE_AUTHOR,
+  SITE_BASE,
+  SITE_BRAND,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_ORIGIN,
+  SITE_URL,
+} from "./seo-constants";
+
+export {
+  DEFAULT_OG_IMAGE_PATH,
+  LLMS_INDEX_URL,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  SITE_AUTHOR,
+  SITE_BASE,
+  SITE_BRAND,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_ORIGIN,
+  SITE_URL,
+};
+
 const DOC_SECTIONS = [
-  ...['quickstart', 'playground'].map(slug => ({slug, title:'Getting Started'})),
-  ...['usage', 'formats'].map(slug => ({slug, title:'Guides'})),
-  ...['api-reference', 'design', 'self-hosting'].map(slug => ({slug, title:'Reference'})),
+  ...["quickstart", "playground"].map((slug) => ({ slug, title: "Getting started" })),
+  ...["usage", "formats"].map((slug) => ({ slug, title: "Guides" })),
+  ...["api-reference", "design", "self-hosting"].map((slug) => ({ slug, title: "Reference" })),
 ];
 
-export const SITE_ORIGIN = "https://og.amansanoj.com";
-export const SITE_BASE = "";
-export const SITE_URL = `${SITE_ORIGIN}${SITE_BASE}/`;
-export const SITE_NAME = "Repo OG Generator";
-export const SITE_BRAND = "Repo OG Generator";
-export const SITE_AUTHOR = "Aman Sanoj";
-export const SITE_DESCRIPTION =
-  "Publication images for GitHub repositories and projects in the Aman Sanoj ecosystem.";
-
-/** Homepage artwork represents the entire system, not the page title. */
+/** Homepage artwork represents the entire product, not just the page title. */
 export const HOME_METADATA = {
   ogImageTitle: "Repo OG Generator",
   ogImageSubtitle: undefined as string | undefined,
 } as const;
-export const DEFAULT_OG_IMAGE_PATH = `${SITE_BASE}/og-home.png`;
-export const OG_IMAGE_WIDTH = 1200;
-export const OG_IMAGE_HEIGHT = 630;
-export const LLMS_INDEX_URL = `${SITE_ORIGIN}${SITE_BASE}/llms.txt`;
 
 const SECTION_TITLE_MAP = new Map<string, string>(
   DOC_SECTIONS.map((s) => [s.slug, s.title]),
@@ -55,8 +70,8 @@ export interface PageSeo {
 }
 
 export function resolveSectionTitle(slugs: string[]): string | undefined {
-  const key = slugs.length === 0 ? "getting-started" : slugs[0]!;
-  return SECTION_TITLE_MAP.get(key);
+  if (slugs.length === 0) return "Getting started";
+  return SECTION_TITLE_MAP.get(slugs[0]!);
 }
 
 export function buildPageSeo(input: PageSeoInput): PageSeo {
@@ -68,7 +83,7 @@ export function buildPageSeo(input: PageSeoInput): PageSeo {
   ).toString();
   const ogImagePath =
     input.ogImagePath ??
-    (isHome ? DEFAULT_OG_IMAGE_PATH : `${SITE_BASE}/og/${input.slugs.join("/")}.png`);
+    (isHome ? DEFAULT_OG_IMAGE_PATH : `${SITE_BASE}/og-docs-${input.slugs.join("/")}.png`);
   const ogImageUrl = new URL(ogImagePath, SITE_ORIGIN).toString();
   const description = input.description?.trim() || SITE_DESCRIPTION;
   const searchTitle = `${input.title} | ${SITE_BRAND}`;
@@ -139,24 +154,23 @@ export function buildPageSeo(input: PageSeoInput): PageSeo {
     if (input.lastModified) article.dateModified = input.lastModified;
     graph.push(article);
 
-    const breadcrumbItems: Record<string, unknown>[] = [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: SITE_BRAND,
-        item: SITE_URL,
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: input.title,
-        item: canonicalUrl,
-      },
-    ];
     graph.push({
       "@type": "BreadcrumbList",
       "@id": `${canonicalUrl}#breadcrumb`,
-      itemListElement: breadcrumbItems,
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: SITE_BRAND,
+          item: SITE_URL,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: input.title,
+          item: canonicalUrl,
+        },
+      ],
     });
   }
 
@@ -165,7 +179,7 @@ export function buildPageSeo(input: PageSeoInput): PageSeo {
     searchTitle,
     socialTitle,
     description,
-    siteName: SITE_BRAND,
+    siteName: SITE_NAME,
     author: SITE_AUTHOR,
     canonicalUrl,
     ogImageUrl,

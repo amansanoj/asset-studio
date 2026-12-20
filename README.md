@@ -50,8 +50,6 @@ node scripts/parity.mjs
 
 ## Hosting and maintenance
 
-Legacy image paths work on og.amansanoj.com. Update embedded URLs to use this hostname.
-
 Cloudflare Workers Static Assets serves the site, guides, sample PNGs, fonts and WASM. The Worker handles metadata and external image URLs. The Cache API stores public metadata and normalized PNGs per data center for five minutes. No database, KV or R2 binding is required.
 
 **Capacity:** Local uncached rendering exceeded the [Free plan](https://developers.cloudflare.com/workers/platform/limits/) CPU budget of 10 ms. Use adequate Workers CPU capacity for the public image API. Local editing does not consume that budget. Review usage and cost before enabling deployment.
@@ -60,7 +58,7 @@ Connect this repository in Cloudflare Workers & Pages → Settings → Builds. S
 
 Keep `og.amansanoj.com` assigned to the Worker under Domains & Routes. Public lookups work without credentials. For higher quotas, set the Worker runtime secret `REPO_OG_PROD_PUBLIC_METADATA_RO` to a fine-grained PAT (`repo-og-prod-public-metadata-ro`) scoped to read public repository metadata. Use ignored `.dev.vars` locally. See the [self-hosting guide](https://og.amansanoj.com/self-hosting/) for checks and limits.
 
-The [renderer](src/render.ts) adapts [the upstream publication source](https://github.com/amansanoj/brand/blob/5d297ccf275963936a8b8fe20b2a531c6a75c94a/docs/src/lib/og.ts). Compare upstream geometry, typography and metadata on brand upgrades. Run `bun run assets` after changing the renderer or guide titles, review the PNGs and commit them. The [repository social image](.github/assets/github-social-preview.png) is ready to upload. Latin fonts are bundled locally. Unsupported graphemes become middle dots.
+The [renderer](src/render.ts) adapts [the upstream publication source](https://github.com/amansanoj/brand/blob/a38eba0/docs/src/lib/og.ts). Compare upstream geometry, typography and metadata on brand upgrades. Run `bun run assets` after changing the renderer or guide titles, review the PNGs and commit them. The [repository social image](.github/assets/github-social-preview.png) is ready to upload. Latin fonts are bundled locally. Unsupported graphemes become middle dots.
 
 ## License
 

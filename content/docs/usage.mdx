@@ -32,7 +32,7 @@ To check the underlying values before rendering, open the metadata endpoint. Pri
 
 The renderer preserves canonical display and body typography first. When a description exceeds the default line count, it adapts using controlled line counts and bounded size steps before truncating at a word boundary with an ellipsis. If any field is truncated, the Playground displays a notice before export and records `truncated: true` in the embedded PNG metadata.
 
-## Persistent Playground state
+## Persistent playground state
 
 Working state (mode, selected repository, manual fields, overrides, format, scale, preview mode and copy format) is saved in `localStorage`. Shareable URL fragments take precedence over saved state, which takes precedence over defaults. **Reset** clears overrides in GitHub mode or restores the example values in Manual mode. No credentials are stored in browser storage.
 
