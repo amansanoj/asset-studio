@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "repo-og-generator",
+  "name": "og-studio",
   "main": "src/cloudflare.ts",
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["assets_navigation_has_no_effect"],

@@ -309,7 +309,7 @@ test('repository discovery supports owner listing, search, pagination, caching a
     if (url.startsWith('https://api.github.com/users/amansanoj/repos')) {
       return Response.json([
         {
-          name: 'repo-og-generator',
+          name: 'og-studio',
           owner: { login: 'amansanoj' },
           private: false,
           visibility: 'public',
@@ -350,7 +350,7 @@ test('repository discovery supports owner listing, search, pagination, caching a
   const ownerJson = await ownerRes.json()
   expect(ownerJson.hasMore).toBe(true)
   expect(ownerJson.items.length).toBe(1)
-  expect(ownerJson.items[0].fullName).toBe('amansanoj/repo-og-generator')
+  expect(ownerJson.items[0].fullName).toBe('amansanoj/og-studio')
 
   // Repeated owner query hits cache.
   const ownerHit = await handler(request('/api/repos?owner=amansanoj&page=1&per_page=20'))
@@ -368,4 +368,32 @@ test('repository discovery supports owner listing, search, pagination, caching a
   expect((await handler(request('/api/repos?q=a'))).status).toBe(400)
   expect((await handler(request('/api/repos?owner=a--b'))).status).toBe(400)
   expect((await handler(request('/api/repos?owner=amansanoj&page=99'))).status).toBe(400)
+})
+
+test('self-referential README banner H1 resolves alt text without recursive fetches', async () => {
+  const seenUrls: string[] = []
+  const handler = createHandler(async (url) => {
+    seenUrls.push(url)
+    if (url.endsWith('/readme')) {
+      return new Response('# ![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)\n', { status: 200 })
+    }
+    if (url === 'https://api.github.com/repos/amansanoj/og-studio') {
+      return Response.json({
+        name: 'og-studio',
+        owner: { login: 'amansanoj' },
+        private: false,
+        visibility: 'public',
+        description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
+        homepage: 'https://og.amansanoj.com',
+      })
+    }
+    throw new Error('Unexpected fetch: ' + url)
+  }, echo)
+  const meta = await handler(request('/api/meta/amansanoj/og-studio'))
+  expect(meta.status).toBe(200)
+  expect((await meta.json()).title).toBe('OG Studio')
+  expect(seenUrls).toEqual([
+    'https://api.github.com/repos/amansanoj/og-studio',
+    'https://api.github.com/repos/amansanoj/og-studio/readme',
+  ])
 })

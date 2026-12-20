@@ -7,8 +7,8 @@ import { parseOptions } from '../src/schema.ts'
 
 const read = (name) => readFileSync(join('dist', name), 'utf8')
 const origin = 'https://og.amansanoj.com'
-const siteBrand = 'Aman Sanoj Repo OG Generator'
-const siteName = 'amansanoj/repo-og-generator'
+const siteBrand = 'OG Studio'
+const siteName = 'OG Studio'
 const map = read('sitemap-0.xml')
 const files = readdirSync('dist', { recursive: true }).filter((file) => file.endsWith('index.html'))
 const titles = new Set()
@@ -70,7 +70,6 @@ for (const file of files) {
   const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i)
   const ld = JSON.parse(ldMatch[1])
   assert.equal(ld['@graph'][0]?.name, siteBrand, file)
-  assert.equal(ld['@graph'][0]?.alternateName, siteName, file)
 
   assert(!html.includes('fonts.googleapis.com'), file)
   assert(html.includes('/assets/favicon-light.svg') && html.includes('/assets/favicon-dark.svg'), file)
@@ -115,20 +114,36 @@ assert(notFound.includes('Page not found') && notFound.includes('Back to overvie
 assert(read('favicon.svg') === readFileSync('node_modules/@amansanoj/brand/assets/logo.svg', 'utf8'))
 
 const searchRaw = read('api/search.json')
-assert(searchRaw.includes('Quickstart'))
-assert(!searchRaw.includes('<ImageParameters'), 'Raw JSX component tag leaked into search.json')
+assert(searchRaw.includes('Quick start'))
+for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen', '<Callout', '<Steps', '<Tabs']) {
+  assert(!searchRaw.includes(rawSyntax), `Raw MDX component syntax ${rawSyntax} leaked into search.json`)
+}
 
 const llmsTxt = read('llms.txt')
+assert(llmsTxt.startsWith('# OG Studio\n'))
 assert(llmsTxt.includes(origin + '/llms-full.txt'))
 assert(llmsTxt.includes(origin + '/api-reference.md'))
 assert(!llmsTxt.includes('/llms.mdx/'))
 
 const llmsFull = read('llms-full.txt')
-assert(!llmsFull.includes('<ImageParameters'), 'Unexpanded <ImageParameters /> in llms-full.txt')
+for (const rawSyntax of ['<Card', '<ImageParameters', '<ConstructionSpecimen']) {
+  assert(!llmsFull.includes(rawSyntax), `Unexpanded ${rawSyntax} in llms-full.txt`)
+}
 assert(read('api-reference.md').startsWith('# API reference'))
 assert(!read('api-reference.md').includes('<ImageParameters'))
+assert(!read('design.md').includes('<ConstructionSpecimen'))
+
+// Verify retired product names are absent from generated HTML, Markdown, JSON and text artifacts.
+const retiredPattern = /repo[-_ ]og|repo-og-generator|aman sanoj repo|aman sanoj og studio/i
+for (const rel of ['llms.txt', 'llms-full.txt', 'api/search.json', 'api/openapi.json', '404.html']) {
+  assert(!retiredPattern.test(read(rel)), `Retired identifier leaked into ${rel}`)
+}
+for (const file of files) {
+  assert(!retiredPattern.test(read(file)), `Retired identifier leaked into ${file}`)
+}
 
 const spec = JSON.parse(read('api/openapi.json'))
 assert.equal(spec.openapi, '3.1.0')
+assert.equal(spec.info.title, 'OG Studio')
 assert(spec.paths['/manual'].get.responses['200'].content['image/png'])
-console.log('Verified routes, links, metadata, machine-readable endpoints and images on', files.length, 'indexable pages')
+console.log('Verified routes, links, metadata, search cleanliness, retired-name absence and images on', files.length, 'indexable pages')

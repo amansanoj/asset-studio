@@ -1,23 +1,27 @@
 ---
 title: Overview
-description: Publication images for GitHub repositories and projects in the Aman Sanoj ecosystem.
+description: Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.
 icon: BookOpen
 ---
 
-Repo OG Generator produces Open Graph images, README banners and GitHub social previews from public GitHub repository metadata, README titles and optional manual overrides. It uses the canonical [Aman Sanoj brand system](https://brand.amansanoj.com/) for its monogram, typography, colors and publication geometry.
+![OG Studio Open Graph publication image](/specimen-og.png)
 
-- **Playground:** Renders directly in a browser Web Worker using local fonts and WebAssembly. Manual edits and downloads do not call the image rendering API.
-- **Public API:** Generates deterministic PNGs on Cloudflare Workers for externally embeddable README banners, Open Graph tags and direct downloads.
+OG Studio builds deterministic publication images using the canonical [Aman Sanoj brand system](https://brand.amansanoj.com/) for its monogram, typography, colors and mathematical geometry.
 
 ## Quick start
 
 Replace `github.com` in a public repository URL with `og.amansanoj.com`. The image endpoint retrieves public repository metadata and returns a PNG.
 
 ```text
-https://og.amansanoj.com/amansanoj/brand?format=banner
+https://og.amansanoj.com/amansanoj/og-studio?format=banner
 ```
 
-Open the [Playground](/playground/) to pick a public repository, adjust titles or start with your own text. After the first render loads, manual edits and downloads continue working offline in the same tab.
+Open the [Playground](/playground/) to pick a public repository, edit titles or start with custom text.
+
+## How rendering works
+
+- **Playground:** Renders directly in a browser Web Worker using local fonts and WebAssembly. Manual edits and downloads do not call the image rendering API and continue working offline after the first render loads.
+- **Public API:** Generates deterministic PNGs on Cloudflare Workers for externally embeddable README banners, Open Graph metadata tags and direct downloads.
 
 ## Publication formats
 
@@ -27,9 +31,7 @@ Open the [Playground](/playground/) to pick a public repository, adjust titles o
 | README banner | `1200 × 400` | Repository README header |
 | GitHub social preview | `1280 × 640` | Static image uploaded in repository settings |
 
-![Repo OG Generator publication image](/og-home.png)
-
 <Cards>
-<Card title="Quickstart" description="Generate and publish your first image" href="/quickstart/" />
+<Card title="Quick start" description="Generate and publish your first image" href="/quickstart/" />
 <Card title="API reference" description="Use PNG, metadata and discovery endpoints" href="/api-reference/" />
 </Cards>

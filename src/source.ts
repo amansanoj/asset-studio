@@ -11,7 +11,8 @@ import {
   TerminalWindowIcon,
   SlidersHorizontalIcon,
 } from '@phosphor-icons/react'
-import { formats, parameters } from './schema'
+import { formats, parameters, type Format } from './schema'
+import { OG_CONFIG, computeArtwork, formatPaddingY, round } from './geometry'
 import { SITE_ORIGIN } from './seo-constants'
 
 const icons = {
@@ -53,8 +54,41 @@ function renderImageParametersMarkdown(): string {
   return rows.join('\n')
 }
 
+function renderConstructionSpecimenMarkdown(): string {
+  const rows = [
+    '| Format | Canvas | Editorial / Artwork | Safe inset (X / Y) | Rows (px) | Primary / Secondary | Geometry |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+  ]
+  for (const key of Object.keys(formats) as Format[]) {
+    const spec = formats[key]
+    const art = computeArtwork(spec.width, spec.height)
+    const padY = formatPaddingY(key)
+    const primaryPct = (art.resolvedRatios.primaryShare * 100).toFixed(2)
+    const secondaryPct = (art.resolvedRatios.secondaryShare * 100).toFixed(2)
+    rows.push(
+      `| ${spec.label} (\`${key}\`) | \`${spec.width} × ${spec.height}\` | \`${art.editorialWidth} / ${art.artworkWidth} px\` | \`${OG_CONFIG.paddingX} / ${padY} px\` | \`${art.rowHeights.join(' / ')}\` | \`${primaryPct}% / ${secondaryPct}%\` | ${art.exactIntegerGeometry ? 'Exact integer grid' : 'Rounded row edges'} |`,
+    )
+  }
+  const logoH = round(OG_CONFIG.lockup.logoHeight, 2)
+  return [
+    ...rows,
+    '',
+    `Monogram footprint: \`${OG_CONFIG.lockup.logoWidth} × ${logoH} px\` (\`300:167\`). Minimum header gap: \`${OG_CONFIG.typography.minHeaderGap} px\`. Optical clearance: \`${OG_CONFIG.typography.opticalClearance} px\`. Fibonacci spacing scale: \`${OG_CONFIG.spacingScale.join(', ')} px\`.`,
+  ].join('\n')
+}
+
 export function expandComponentsToMarkdown(raw: string): string {
-  return raw.replace(/<ImageParameters\s*\/>/g, () => renderImageParametersMarkdown())
+  return raw
+    .replace(/<ImageParameters\s*\/>/g, () => renderImageParametersMarkdown())
+    .replace(/<ConstructionSpecimen\b[^>]*\/>/g, () => renderConstructionSpecimenMarkdown())
+    .replace(/<\/?Cards\s*>/g, '')
+    .replace(/<Card\b([^>]*)\/>/g, (_, attrs: string) => {
+      const title = attrs.match(/title="([^"]*)"/)?.[1] ?? ''
+      const description = attrs.match(/description="([^"]*)"/)?.[1] ?? ''
+      const href = attrs.match(/href="([^"]*)"/)?.[1] ?? ''
+      const label = href ? `[${title}](${href})` : title
+      return description ? `- ${label}: ${description}` : `- ${label}`
+    })
 }
 
 /**

@@ -30,7 +30,7 @@ const metadata = {
 const errors = Object.fromEntries([400, 404, 405, 414, 429, 500, 502, 503, 504].map(code => [code, problem]))
 export const openapi = {
   openapi: '3.1.0',
-  info: { title: 'Repo OG Generator', version: 'current' },
+  info: { title: 'OG Studio', version: 'current' },
   servers: [{ url: 'https://og.amansanoj.com' }],
   paths: {
     '/{owner}/{repo}': { get: { summary: 'Render a repository', parameters: [...identifier, ...imageParameters], responses: { 200: image, ...errors } } },

@@ -2,10 +2,10 @@ import { writeFile, readdir } from 'node:fs/promises'
 import { render, type RenderInput } from './local.js'
 
 const defaults: RenderInput = {
-  title: 'repo-og-generator',
+  title: 'OG Studio',
   format: 'og',
   scale: 1,
-  description: 'Social images for GitHub repositories',
+  description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
   url: 'og.amansanoj.com',
 }
 
@@ -13,8 +13,6 @@ async function save(path: string, overrides: Partial<RenderInput>) {
   await writeFile(path, await render({ ...defaults, ...overrides }))
 }
 
-await save('.github/assets/banner.png', { format: 'banner', description: '', url: '' })
-await save('.github/assets/github-social-preview.png', { format: 'github' })
 await save('public/og-home.png', {})
 
 for (const file of (await readdir('content/docs')).filter((name) => name.endsWith('.mdx') && name !== 'index.mdx')) {

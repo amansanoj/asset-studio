@@ -380,9 +380,12 @@
   bottom: 10px;
   box-shadow: 0 0 0 1px var(--line);
 }
+.studio .stage.is-updating img {
+  opacity: .72;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .studio button, .studio summary svg {
-    transition: background-color .14s, color .14s, transform .14s;
+  .studio button, .studio summary svg, .studio .stage img {
+    transition: background-color .14s, color .14s, transform .14s, opacity .14s;
   }
 }

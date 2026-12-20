@@ -8,6 +8,7 @@ import { Tab as FumadocsTab, Tabs } from 'fumadocs-ui/components/tabs'
 import { TypeTable } from 'fumadocs-ui/components/type-table'
 
 import { imageParameters } from '../openapi'
+import { ConstructionSpecimen } from './ConstructionSpecimen'
 
 function Tab(props: ComponentProps<typeof FumadocsTab>) {
   return <FumadocsTab keepMounted {...props} />
@@ -21,4 +22,16 @@ function ImageParameters() {
   }]))} />
 }
 
-export default { ...defaultMdxComponents, wrapper: DocsBody, Callout, Cards, Card, Step, Steps, Tab, Tabs, ImageParameters }
+export default {
+  ...defaultMdxComponents,
+  wrapper: DocsBody,
+  Callout,
+  Cards,
+  Card,
+  Step,
+  Steps,
+  Tab,
+  Tabs,
+  ImageParameters,
+  ConstructionSpecimen,
+}

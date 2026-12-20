@@ -34,7 +34,7 @@ const DOC_SECTIONS = [
 
 /** Homepage artwork represents the entire product, not just the page title. */
 export const HOME_METADATA = {
-  ogImageTitle: "Repo OG Generator",
+  ogImageTitle: "OG Studio",
   ogImageSubtitle: undefined as string | undefined,
 } as const;
 
@@ -89,7 +89,7 @@ export function buildPageSeo(input: PageSeoInput): PageSeo {
   const searchTitle = `${input.title} | ${SITE_BRAND}`;
   const socialTitle = input.title;
   const ogImageAlt = isHome
-    ? `${HOME_METADATA.ogImageTitle}, ${SITE_NAME}`
+    ? `${HOME_METADATA.ogImageTitle} publication image`
     : `${input.title}, ${SITE_BRAND}`;
   const markdownUrl = input.markdownPath
     ? new URL(input.markdownPath, SITE_ORIGIN).toString()
@@ -99,7 +99,6 @@ export function buildPageSeo(input: PageSeoInput): PageSeo {
     "@type": "WebSite",
     "@id": `${SITE_URL}#website`,
     name: SITE_BRAND,
-    alternateName: SITE_NAME,
     url: SITE_URL,
     description: SITE_DESCRIPTION,
     inLanguage: "en",

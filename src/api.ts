@@ -273,7 +273,7 @@ export function createHandler(fetcher: Fetcher, render: Renderer, rawToken?: str
           redirect: 'manual',
           headers: {
             Accept: accept,
-            'User-Agent': 'Repo-OG-Generator',
+            'User-Agent': 'OG-Studio',
             ...(token && { Authorization: 'Bearer ' + token }),
             ...(etag && { 'If-None-Match': etag }),
           },

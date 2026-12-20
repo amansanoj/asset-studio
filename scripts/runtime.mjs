@@ -30,7 +30,7 @@ const worker = new Miniflare(
       if (live) {
         const response = await fetch(request.url, {
           redirect: 'manual',
-          headers: { 'User-Agent': 'Repo-OG-Generator' },
+          headers: { 'User-Agent': 'OG-Studio' },
         })
         return Response.json(await response.json(), { status: response.status })
       }

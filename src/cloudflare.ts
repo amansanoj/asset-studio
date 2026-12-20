@@ -9,7 +9,7 @@ import logo from '@amansanoj/brand/assets/logo.svg'
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> }
-  REPO_OG_PROD_PUBLIC_METADATA_RO?: string
+  OG_STUDIO_PROD_PUBLIC_METADATA_RO?: string
 }
 
 
@@ -19,7 +19,7 @@ let configuredToken: string | undefined
 export default {
   async fetch(request: Request, env: Env) {
     if (!dynamic(new URL(request.url).pathname)) return env.ASSETS.fetch(request)
-    const token = env.REPO_OG_PROD_PUBLIC_METADATA_RO?.trim() || undefined
+    const token = env.OG_STUDIO_PROD_PUBLIC_METADATA_RO?.trim() || undefined
     if (!handle || configuredToken !== token) {
       configuredToken = token
       handle = createHandler(

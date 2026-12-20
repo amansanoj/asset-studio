@@ -1,6 +1,6 @@
-# ![Repo OG Generator](https://raw.githubusercontent.com/amansanoj/repo-og-generator/main/.github/assets/banner.png)
+# ![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)
 
-Generate Open Graph images, README banners and GitHub social previews from a public repository or your own text. The [Aman Sanoj design system](https://brand.amansanoj.com/) supplies the colors, monogram and publication geometry.
+Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content. The [Aman Sanoj brand system](https://brand.amansanoj.com/) supplies the colors, monogram and publication geometry.
 
 [Playground](https://og.amansanoj.com/playground/) · [Overview](https://og.amansanoj.com/) · [API reference](https://og.amansanoj.com/api-reference/)
 
@@ -8,23 +8,23 @@ The playground runs Satori and Resvg WebAssembly in a dedicated browser worker. 
 
 Manual text stays in the current browser tab until you share it. Opening a copied image URL sends its parameters to Cloudflare. External embeds and crawlers receive a real PNG from the same renderer without JavaScript.
 
-## Quickstart
+## Quick start
 
 Replace `github.com` in a public repository URL with `og.amansanoj.com`. For example, embed this live banner in a README.
 
 ```md
-![Brand design system](https://og.amansanoj.com/amansanoj/brand?format=banner)
+![OG Studio](https://og.amansanoj.com/amansanoj/og-studio?format=banner)
 ```
 
 | Format | Pixels at 1× | Example |
 | --- | --- | --- |
-| Open Graph | 1200 × 630 | [Repository](https://og.amansanoj.com/amansanoj/brand) |
-| README | 1200 × 400 | [Custom title](https://og.amansanoj.com/amansanoj/brand?format=banner&title=Design%20system) |
-| GitHub social preview | 1280 × 640 | [Downloadable PNG](https://og.amansanoj.com/amansanoj/brand?format=github) |
+| Open Graph | 1200 × 630 | [Repository](https://og.amansanoj.com/amansanoj/og-studio) |
+| README banner | 1200 × 400 | [Custom title](https://og.amansanoj.com/amansanoj/og-studio?format=banner&title=OG%20Studio) |
+| GitHub social preview | 1280 × 640 | [Downloadable PNG](https://og.amansanoj.com/amansanoj/og-studio?format=github) |
 
 Download the GitHub PNG and upload it in **Repository Settings → General → Social preview**. GitHub stores a static image. Upload a new one when the content changes.
 
-Use [manual mode](https://og.amansanoj.com/manual?title=repo-og-generator&description=Social%20images%20for%20GitHub%20repositories&url=og.amansanoj.com) without a GitHub lookup. Explicit `title`, `description` and `url` override repository values. Empty optional fields hide that text. Protocol prefixes on `url` are stripped when rendered. The website is a label and is never fetched. Set `scale` between 0.1 and 3.
+Use [manual mode](https://og.amansanoj.com/manual?title=OG%20Studio&description=Generate%20Open%20Graph%20images%2C%20README%20banners%20and%20GitHub%20social%20previews&url=og.amansanoj.com) without a GitHub lookup. Explicit `title`, `description` and `url` override repository values. Empty optional fields hide that text. Protocol prefixes on `url` are stripped when rendered. The website is a label and is never fetched. Set `scale` between 0.1 and 3.
 
 ## Development
 
@@ -56,7 +56,7 @@ Cloudflare Workers Static Assets serves the site, guides, sample PNGs, fonts and
 
 Connect this repository in Cloudflare Workers & Pages → Settings → Builds. Set the production branch to `main`, use the root directory, and set the build command to `bun install --frozen-lockfile && bun run build`. Set `NODE_VERSION=24`, `BUN_VERSION=1.4.5` and `SKIP_DEPENDENCY_INSTALL=1`. The build command installs dependencies once from the lockfile. Use `bun run deploy` as the deploy command. Cloudflare builds and deploys directly from GitHub. GitHub Actions verifies the code.
 
-Keep `og.amansanoj.com` assigned to the Worker under Domains & Routes. Public lookups work without credentials. For higher quotas, set the Worker runtime secret `REPO_OG_PROD_PUBLIC_METADATA_RO` to a fine-grained PAT (`repo-og-prod-public-metadata-ro`) scoped to read public repository metadata. Use ignored `.dev.vars` locally. See the [self-hosting guide](https://og.amansanoj.com/self-hosting/) for checks and limits.
+Keep `og.amansanoj.com` assigned to the `og-studio` Worker under Domains & Routes. Public lookups work without credentials. For higher quotas, set the Worker runtime secret `OG_STUDIO_PROD_PUBLIC_METADATA_RO` to a fine-grained PAT (`og-studio-prod-public-metadata-ro`) scoped to read public repository metadata. Use ignored `.dev.vars` locally. See the [self-hosting guide](https://og.amansanoj.com/self-hosting/) for checks and limits.
 
 The [renderer](src/render.ts) adapts [the upstream publication source](https://github.com/amansanoj/brand/blob/a38eba0/docs/src/lib/og.ts). Compare upstream geometry, typography and metadata on brand upgrades. Run `bun run assets` after changing the renderer or guide titles, review the PNGs and commit them. The [repository social image](.github/assets/github-social-preview.png) is ready to upload. Latin fonts are bundled locally. Unsupported graphemes become middle dots.
 

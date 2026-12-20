@@ -9,17 +9,17 @@ icon: TerminalWindow
 Install Node.js 24 and Bun 1.4.5. The development command builds Astro and starts Wrangler on port 3000. Rebuild after editing the static pages. A static file server alone cannot generate PNGs.
 
 ```sh
-git clone https://github.com/amansanoj/repo-og-generator.git
-cd repo-og-generator
+git clone https://github.com/amansanoj/og-studio.git
+cd og-studio
 bun install --frozen-lockfile
 bun run dev
 ```
 
 ## GitHub authentication
 
-Start without credentials for public repositories. If you need additional request capacity, create a fine-grained GitHub personal access token (`repo-og-prod-public-metadata-ro`) for public repositories with read-only metadata access. Give it a short expiration.
+Start without credentials for public repositories. If you need additional request capacity, create a fine-grained GitHub personal access token (`og-studio-prod-public-metadata-ro`) for public repositories with read-only metadata access. Give it a short expiration.
 
-In Cloudflare Workers & Pages, open `repo-og-generator → Settings → Variables and Secrets`. Add `REPO_OG_PROD_PUBLIC_METADATA_RO` as an encrypted runtime Secret. For local development set `REPO_OG_PROD_PUBLIC_METADATA_RO` in ignored `.dev.vars`. Neither the browser, the build step nor GitHub Actions needs this secret. When unset, requests operate unauthenticated.
+In Cloudflare Workers & Pages, open `og-studio → Settings → Variables and Secrets`. Add `OG_STUDIO_PROD_PUBLIC_METADATA_RO` as an encrypted runtime Secret. For local development set `OG_STUDIO_PROD_PUBLIC_METADATA_RO` in ignored `.dev.vars`. Neither the browser, the build step nor GitHub Actions needs this secret. When unset, requests operate unauthenticated.
 
 ## Deploy to Cloudflare
 

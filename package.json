@@ -1,5 +1,5 @@
 {
-  "name": "repo-og-generator",
+  "name": "og-studio",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "bun run build && bun run serve",
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && bun scripts/favicons.ts && bun scripts/examples.ts && node scripts/verify-dist.mjs",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && bun scripts/favicons.ts && node scripts/verify-dist.mjs",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "assets": "bun scripts/assets.ts",
     "serve": "wrangler dev --local --ip 127.0.0.1 --port 3000",

@@ -30,7 +30,7 @@ function inspect(png: Buffer) {
   }
   expect(offset).toBe(png.length);
   expect(chunks.join(" ")).toMatch(/^IHDR tEXt tEXt (IDAT )+IEND$/);
-  expect(text[0]).toBe("Software\0Repo OG Generator");
+  expect(text[0]).toBe("Software\0OG Studio");
   expect(text[1]).toStartWith("Description\0");
   expect(text[1]).not.toMatch(/version|timestamp|buildId/i);
   const spec = JSON.parse(text[1]!.slice(12));
@@ -156,7 +156,8 @@ for (const title of [
       expect(text.url.y + text.url.blockHeight).toBeLessThanOrEqual(
         safeArea.y + safeArea.height,
       );
-      expect(spec.lockup.packageName).toBeNull();
+      expect('packageName' in spec.lockup).toBeFalse();
+      expect('packageSize' in spec.typography).toBeFalse();
       for (const block of [text.title, text.description, text.url])
         expect(Math.max(...block.lineWidths)).toBeLessThanOrEqual(
           safeArea.width - 4,
@@ -177,7 +178,8 @@ test("Latin text is normalized and unsupported graphemes are substituted offline
   );
   expect(spec.text.title.lines).toEqual(["Café ·"]);
   expect(spec.text.description).toBeNull();
-  expect(spec.lockup.packageName).toBeNull();
+  expect('packageName' in spec.lockup).toBeFalse();
+  expect('packageSize' in spec.typography).toBeFalse();
   expect(spec.text.url).toBeNull();
   expect(spec.canvas).toEqual([612, 321]);
 });
@@ -234,21 +236,22 @@ test('AS monogram stands alone and website strips protocol prefix', async () => 
   for (const format of ['og', 'banner', 'github'] as const) {
     const { spec } = inspect(await render({
       format,
-      title: 'repo-og-generator',
-      description: 'Social images for GitHub repositories',
+      title: 'OG Studio',
+      description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
       url: 'https://og.amansanoj.com/',
       scale: 1,
     }))
-    expect(spec.lockup.packageName).toBeNull()
+    expect('packageName' in spec.lockup).toBeFalse()
+    expect('packageSize' in spec.typography).toBeFalse()
     expect(spec.lockup.logo.width).toBe(80)
-    expect(spec.text.title.lines.join('')).toBe('repo-og-generator')
+    expect(spec.text.title.lines.join(' ')).toBe('OG Studio')
     expect(spec.text.url.lines).toEqual(['og.amansanoj.com'])
   }
 
   // Preserves path when present on website URL.
   const withPath = inspect(await render({
     ...fixture,
-    url: 'https://github.com/amansanoj/repo-og-generator',
+    url: 'https://github.com/amansanoj/og-studio',
   }))
-  expect(withPath.spec.text.url.lines).toEqual(['github.com/amansanoj/repo-og-generator'])
+  expect(withPath.spec.text.url.lines).toEqual(['github.com/amansanoj/og-studio'])
 })

@@ -7,9 +7,9 @@ export const prerender = true;
 export const GET: APIRoute = () => {
   const pages = getOrderedPages();
   const lines: string[] = [
-    "# Repo OG Generator",
+    "# OG Studio",
     "",
-    "> Publication images for GitHub repositories and projects in the Aman Sanoj ecosystem. Built on @amansanoj/brand.",
+    "> Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.",
     "",
     "## Canonical machine-readable files",
     `- [Full documentation corpus](${SITE_ORIGIN}/llms-full.txt): Complete documentation in navigation order with expanded parameter tables`,

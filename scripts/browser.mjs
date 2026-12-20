@@ -9,7 +9,7 @@ try {
   for (const theme of ['light','dark']) {
     const page = await browser.newPage({colorScheme:theme})
     await page.goto(base+'/')
-    assert.equal(await page.title(),'Overview | Aman Sanoj Repo OG Generator')
+    assert.equal(await page.title(),'Overview | OG Studio')
     const icon = page.locator('[data-brand-favicon-live]')
     assert.equal(await icon.getAttribute('href'),'/assets/favicon-'+theme+'.svg')
     const other = theme === 'light' ? 'dark' : 'light'

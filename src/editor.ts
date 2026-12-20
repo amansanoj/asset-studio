@@ -30,12 +30,12 @@ type DiscoverPayload = {
 }
 
 const example: Content = {
-  title: 'repo-og-generator',
-  description: 'Social images for GitHub repositories',
+  title: 'OG Studio',
+  description: 'Generate Open Graph images, README banners and GitHub social previews from public repositories or custom content.',
   url: 'og.amansanoj.com',
 }
 
-const STORAGE_KEY = 'repo-og-state-v1'
+const STORAGE_KEY = 'og-studio-state-v1'
 
 const input = (key: Field) => get<HTMLInputElement | HTMLTextAreaElement>(key)
 const repo = get<HTMLInputElement>('repository')
@@ -68,6 +68,8 @@ let active: AbortController | undefined
 let discoverAbort: AbortController | undefined
 let imageURL = ''
 let objectURL = ''
+let renderedFormat: Format | null = null
+let renderedKey = ''
 let noticeTimer: number
 let copyTimer: number
 
@@ -436,32 +438,63 @@ function restore() {
   }
 }
 
-function enable(ready: boolean) {
+function enableExport(ready: boolean) {
   get<HTMLButtonElement>('download').disabled = !ready
-  copyAction.disabled = !ready
   const jsonBtn = document.querySelector<HTMLButtonElement>('[data-copy="json"]')
   if (jsonBtn) jsonBtn.disabled = !ready
+}
+
+function enableCopy(ready: boolean) {
+  copyAction.disabled = !ready
+}
+
+function currentImageURL(): string | null {
+  if (!input('title').value.trim()) return null
+  const name = parseRepository(repo.value)
+  if (github && !name) return null
+  const target = new URL('/' + (github ? name : 'manual'), location.origin)
+  target.search = options().toString()
+  return target.href
 }
 
 function schedule(delay = 0) {
   window.clearTimeout(timer)
   active?.abort()
   const controller = active = new AbortController()
-  enable(false)
+  const nextFormat = format.value as Format
+  const sameFormatVisible = !photo.hidden && renderedFormat === nextFormat && Boolean(objectURL)
+
+  // Never allow stale PNG bytes to be downloaded or inspected as JSON while updating.
+  enableExport(false)
+  const pendingUrl = currentImageURL()
+  if (pendingUrl) imageURL = pendingUrl
+  enableCopy(Boolean(pendingUrl))
+
   status.classList.remove('error')
-  status.textContent = github && !source ? 'Looking up repository…' : 'Rendering image…'
+  status.textContent = github && !source
+    ? 'Looking up repository…'
+    : sameFormatVisible ? 'Updating…' : 'Rendering image…'
+  stage.classList.toggle('is-updating', sameFormatVisible)
+  if (!sameFormatVisible) {
+    photo.hidden = true
+    renderedFormat = null
+    renderedKey = ''
+    get('file').textContent = ''
+    fitWarning.hidden = true
+    raw.textContent = ''
+    get('metrics').replaceChildren()
+  }
   stageActions.hidden = true
   retryBtn.hidden = true
   switchManualBtn.hidden = true
-  get('file').textContent = ''
-  fitWarning.hidden = true
-  raw.textContent = ''
-  get('metrics').replaceChildren()
-  if (github && !source) photo.hidden = true
   timer = window.setTimeout(() => {
     update(controller.signal).catch((error) => {
       if (controller.signal.aborted) return
+      stage.classList.remove('is-updating')
       photo.hidden = true
+      renderedFormat = null
+      renderedKey = ''
+      enableExport(false)
       status.classList.add('error')
       status.textContent = error instanceof TypeError
         ? 'Could not load the preview. Check your connection.'
@@ -486,6 +519,11 @@ async function update(signal: AbortSignal) {
   const name = parseRepository(repo.value)
   if (github) {
     if (!name) {
+      stage.classList.remove('is-updating')
+      photo.hidden = true
+      renderedFormat = null
+      renderedKey = ''
+      enableCopy(false)
       status.textContent = repo.value.trim().endsWith('/')
         ? 'Select a repository from the list.'
         : 'Enter a public GitHub URL or owner/repo.'
@@ -511,34 +549,61 @@ async function update(signal: AbortSignal) {
     }
   }
   if (!input('title').value.trim()) {
+    stage.classList.remove('is-updating')
     photo.hidden = true
+    renderedFormat = null
+    renderedKey = ''
+    enableCopy(false)
     status.textContent = 'Enter a title to render the image.'
     return
   }
 
   const path = new URL('/' + (github ? name : 'manual'), location.origin)
   path.search = options().toString()
+  imageURL = path.href
+  enableCopy(true)
   const fields = parseOptions(path.searchParams)
-  const buffer = await preview({
+  const renderInput = {
     title: '',
     description: '',
     url: '',
     ...(github ? source : undefined),
     ...fields,
-  })
+  }
+  const nextKey = JSON.stringify(renderInput)
+  if (nextKey === renderedKey && !photo.hidden && objectURL) {
+    stage.classList.remove('is-updating')
+    status.textContent = ''
+    enableExport(true)
+    return
+  }
+  const buffer = await preview(renderInput)
   const blob = new Blob([buffer], { type: 'image/png' })
   signal.throwIfAborted()
   const json = readDescriptionChunk(buffer)
+  const nextObjectURL = URL.createObjectURL(blob)
+  // Decode offscreen so the swap is atomic with zero blank frame flash.
+  const loader = new Image()
+  loader.src = nextObjectURL
+  await loader.decode().catch(() => {})
+  if (signal.aborted) {
+    URL.revokeObjectURL(nextObjectURL)
+    return
+  }
+  get('metrics').replaceChildren()
   inspect(json)
-  imageURL = path.href
-  URL.revokeObjectURL(objectURL)
-  photo.src = objectURL = URL.createObjectURL(blob)
+  const previousURL = objectURL
+  photo.src = objectURL = nextObjectURL
   photo.alt = input('title').value + ' • ' + format.selectedOptions[0]!.text
   photo.hidden = false
+  if (previousURL) URL.revokeObjectURL(previousURL)
+  renderedFormat = fields.format
+  renderedKey = nextKey
+  stage.classList.remove('is-updating')
   const view = new DataView(buffer)
   get('file').textContent = 'PNG · ' + view.getUint32(16) + ' × ' + view.getUint32(20) + ' px · ' + (blob.size / 1024).toFixed(1) + ' KiB'
   status.textContent = ''
-  enable(true)
+  enableExport(true)
 }
 
 function readDescriptionChunk(buffer: ArrayBuffer) {

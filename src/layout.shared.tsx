@@ -9,7 +9,7 @@ export function baseOptions(): BaseLayoutProps {
       title: (
         <span className="inline-flex items-center gap-2 font-display font-semibold tracking-tight text-fd-foreground">
           <BrandLogo className="h-3.5 w-auto text-fd-primary" />
-          <span className="truncate">Repo OG Generator</span>
+          <span className="truncate">OG Studio</span>
         </span>
       ),
       url: "/",
@@ -20,7 +20,7 @@ export function baseOptions(): BaseLayoutProps {
         label: "GitHub",
         text: "GitHub",
         icon: <GitHubIcon />,
-        url: "https://github.com/amansanoj/repo-og-generator",
+        url: "https://github.com/amansanoj/og-studio",
         external: true,
       },
       {
