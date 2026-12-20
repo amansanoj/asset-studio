@@ -53,7 +53,7 @@ try {
     assert.match(parity.idea, /^oklch\((?:38\.42|76\.97)%/)
     await page.goto(base+'/formats/')
     await page.getByRole('tab',{name:'README'}).click()
-    const panel = page.getByRole('tabpanel')
+    const panel = page.getByRole('tabpanel',{name:'README'})
     assert.match(await panel.innerText(), /format=banner/)
     assert.equal(await panel.locator('[download]').getAttribute('href'), '/amansanoj/og-studio?format=banner')
     assert(await page.evaluate(()=>document.body.scrollWidth) <= width)
@@ -152,7 +152,7 @@ try {
     }
     await page.waitForURL('**/api-reference/')
     await page.getByRole('tab',{name:'Manual'}).click()
-    await page.getByRole('tabpanel').getByText(/Field%20notes/).waitFor()
+    await page.getByRole('tabpanel',{name:'Manual'}).getByText(/Field%20notes/).waitFor()
     assert((await page.request.get(base+'/api/openapi.json')).ok())
     if (process.env.SCREENSHOT_DIR) {
       await page.screenshot({path:process.env.SCREENSHOT_DIR+'/reference-'+width+'.png',fullPage:true})
