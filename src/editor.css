@@ -33,7 +33,7 @@
 }
 .studio .output-spec {
   font: 12px/1.4 var(--font-mono);
-  color: var(--color-fd-muted-foreground);
+  color: var(--brand-gold-ink);
   min-height: 17px;
 }
 .studio .preview {
@@ -69,10 +69,10 @@
 }
 .studio .badge {
   font: 500 11px/1 var(--font-mono);
-  color: var(--color-fd-primary);
+  color: var(--brand-gold-tint-ink);
   padding: 2px 6px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--color-fd-primary) 12%, transparent);
+  background: var(--brand-gold-tint);
 }
 .studio :is(input, textarea, select) { width: 100%; min-height: 36px }
 .studio textarea { resize: vertical; line-height: 1.5 }
